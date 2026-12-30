@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>云舵 FlowDeck · 交互原型（模拟数据）</title>
+<style>
+  :root{
+    --bg:#0b1220; --bg-elev:#0f172a; --panel:#111a2e; --panel-2:#16223a; --panel-3:#1b2a47;
+    --border:#1e2a44; --border-2:#2b3b5e; --text:#e6edf7; --text-dim:#9fb0cc; --muted:#6f84a6;
+    --accent:#38bdf8; --accent-2:#6366f1; --green:#34d399; --amber:#fbbf24; --red:#f87171; --violet:#a78bfa;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:13.5px;-webkit-font-smoothing:antialiased;overflow:hidden;}
+  ::-webkit-scrollbar{width:9px;height:9px;}
+  ::-webkit-scrollbar-thumb{background:#24324f;border-radius:6px;border:2px solid transparent;background-clip:content-box;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  button{font-family:inherit;}
+  .app{height:100%;display:flex;flex-direction:column;background:radial-gradient(900px 420px at 85% -10%,rgba(99,102,241,.14),transparent 60%),var(--bg);}
+
+  /* ---------- top bar ---------- */
+  .topbar{flex-shrink:0;height:56px;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--border);background:rgba(15,23,42,.78);}
+  .brand{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .logo{width:32px;height:32px;display:block;}
+  .brand strong{font-size:16.5px;letter-spacing:.05em;color:#f8fafc;}
+  .brand span.en{font-size:11px;letter-spacing:.16em;color:var(--muted);margin-left:6px;}
+  .proto-tag{font-size:11px;color:#fde68a;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);border-radius:999px;padding:2px 9px;margin-left:4px;}
+  .gsearch{flex:1;max-width:520px;position:relative;margin-left:8px;}
+  .gsearch input{width:100%;background:var(--bg);border:1px solid var(--border-2);border-radius:9px;color:var(--text);font-size:13px;padding:8px 12px 8px 34px;outline:none;transition:border-color .15s,box-shadow .15s;}
+  .gsearch input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(56,189,248,.14);}
+  .gsearch .ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;}
+  .gsearch input::placeholder{color:var(--muted);}
+  .gsearch .mode-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:1px solid var(--border-2);background:var(--panel-2);color:var(--muted);border-radius:6px;font-size:11px;padding:3px 6px;cursor:pointer;}
+  .gsearch .mode-btn.on{border-color:var(--accent);color:var(--accent);background:rgba(56,189,248,.12);}
+  .gsearch .clr-btn{position:absolute;right:46px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px;display:none;}
+  .gsearch .clr-btn.show{display:block;}
+  .gsearch .sbar{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--border-2);border-radius:8px;padding:6px 10px;font-size:11.5px;color:var(--muted);z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.35);align-items:center;gap:10px;}
+  .gsearch .sbar.show{display:flex;}
+  .gsearch .sbar .err{color:#fca5a5;}
+  .gsearch .sbar label{display:flex;align-items:center;gap:4px;cursor:pointer;}
+  .gsearch mark.hl{background:rgba(251,191,36,.28);color:#fde68a;border-radius:2px;padding:0 1px;}
+  .chk-line{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:#fecaca;cursor:pointer;}
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+  .org-pick{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);}
+  .org-pick select{background:var(--panel-2);border:1px solid var(--border-2);color:var(--text);border-radius:8px;padding:6px 10px;font-size:12.5px;outline:none;}
+  .org-pick option{background:#111a2e;}
+  .user-chip{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border:1px solid var(--border);border-radius:999px;font-size:12.5px;color:var(--text-dim);}
+  .user-chip .av{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#6366f1);display:flex;align-items:center;justify-content:center;color:#06101f;font-weight:700;font-size:12px;}
+
+  /* ---------- layout ---------- */
+  .layout{flex:1;min-height:0;display:flex;}
+  .sidebar{width:246px;flex-shrink:0;border-right:1px solid var(--border);background:rgba(15,23,42,.55);overflow:auto;padding:12px 10px 24px;}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;}
+  .main-scroll{flex:1;min-height:0;overflow:auto;padding:18px 22px 24px;}
+  .hide-sidebar .sidebar{display:none;}
+  .hide-sidebar .sel-bar{left:50%;}
+  .has-term .sel-bar{bottom:248px;}
+  .has-term.term-max .sel-bar{bottom:calc(56vh + 16px);}
+
+  /* ---------- sidebar ---------- */
+  .nav-sec{margin-bottom:14px;}
+  .nav-sec-title{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.1em;color:var(--muted);padding:8px 10px 6px;text-transform:uppercase;}
+  .nav-sec-title .mini{border:none;background:none;color:var(--muted);cursor:pointer;font-size:11px;letter-spacing:0;text-transform:none;}
+  .nav-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:none;background:none;color:var(--text-dim);font-size:13px;border-radius:8px;cursor:pointer;text-align:left;transition:background .12s,color .12s;position:relative;}
+  .nav-item:hover{background:rgba(56,189,248,.07);color:var(--text);}
+  .nav-item.active{background:rgba(56,189,248,.13);color:#eaf7ff;font-weight:600;}
+  .nav-item.active::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--accent);}
+  .nav-item .ni-ico{width:16px;text-align:center;font-size:12.5px;opacity:.85;flex-shrink:0;}
+  .nav-item .ni-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .nav-item .ni-count{font-size:11px;color:var(--muted);background:rgba(111,132,166,.14);padding:1px 6px;border-radius:999px;min-width:22px;text-align:center;}
+  .nav-item.active .ni-count{color:#bfe9ff;background:rgba(56,189,248,.16);}
+  .ni-badge{font-size:10.5px;background:rgba(251,191,36,.18);color:#fcd34d;border-radius:999px;padding:1px 6px;}
+  .nav-sub{padding:2px 0 0 6px;}
+  .nav-sub .nav-item{padding:6px 10px 6px 14px;font-size:12.5px;}
+  .nav-sub .nav-item .ni-label{color:inherit;}
+  .sub-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--muted);}
+  .sub-dot.failed{background:var(--red);} .sub-dot.running{background:var(--accent);} .sub-dot.waiting{background:var(--amber);} .sub-dot.success{background:var(--green);}
+  .nav-divider{height:1px;background:var(--border);margin:10px 8px 12px;}
+
+  /* code group tree */
+  .tree-node{user-select:none;}
+  .tree-row{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 4px;border-radius:8px;cursor:pointer;color:var(--text-dim);font-size:12.5px;transition:background .12s,color .12s;}
+  .tree-row:hover{background:rgba(56,189,248,.07);color:var(--text);}
+  .tree-row.active{background:rgba(56,189,248,.13);color:#eaf7ff;font-weight:600;}
+  .tree-toggle{width:20px;height:20px;flex-shrink:0;border:none;background:none;color:var(--muted);cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;border-radius:5px;transition:transform .12s,background .12s;}
+  .tree-toggle:hover{background:rgba(111,132,166,.16);color:var(--text);}
+  .tree-toggle.open{transform:rotate(90deg);}
+  .tree-toggle.leaf{visibility:hidden;}
+  .tree-label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tree-count{font-size:11px;color:var(--muted);padding:0 4px;}
+  .tree-children{margin-left:14px;border-left:1px dashed rgba(43,59,94,.8);padding-left:4px;}
+
+  /* ---------- main header / toolbar ---------- */
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px;}
+  .crumb{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:5px;flex-wrap:wrap;}
+  .crumb button{background:none;border:none;color:var(--accent);cursor:pointer;padding:0;font-size:12px;}
+  .crumb button:hover{text-decoration:underline;}
+  .page-title{margin:0;font-size:19px;font-weight:650;color:#f8fafc;display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+  .page-title .cnt{font-size:12px;font-weight:500;color:var(--text-dim);background:rgba(111,132,166,.14);padding:2px 8px;border-radius:999px;}
+  .page-sub{margin:5px 0 0;font-size:12.5px;color:var(--muted);}
+  .head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;}
+  .toolbar .tb-label{font-size:12px;color:var(--muted);}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid var(--border-2);background:transparent;color:var(--text-dim);font-size:12px;cursor:pointer;transition:all .12s;white-space:nowrap;}
+  .chip:hover{border-color:var(--accent);color:var(--text);}
+  .chip.on{background:rgba(56,189,248,.15);border-color:rgba(56,189,248,.55);color:#d7f2ff;}
+  .chip .n{font-size:11px;opacity:.7;}
+  .seg{display:inline-flex;background:var(--bg);border:1px solid var(--border-2);border-radius:9px;padding:2px;gap:2px;}
+  .seg button{border:none;background:none;color:var(--muted);font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer;white-space:nowrap;}
+  .seg button.on{background:var(--panel-3);color:#eaf7ff;font-weight:600;}
+  .tb-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+  .inp{background:var(--bg);border:1px solid var(--border-2);border-radius:8px;color:var(--text);font-size:12.5px;padding:7px 10px;outline:none;}
+  .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(56,189,248,.14);}
+  .inp::placeholder{color:var(--muted);}
+  select.inp{padding:6px 8px;}
+  select.inp option{background:#111a2e;}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;border-radius:8px;border:1px solid var(--border-2);background:var(--panel-2);color:var(--text);font-size:12.5px;cursor:pointer;transition:all .12s;white-space:nowrap;}
+  .btn:hover:not(:disabled){border-color:var(--accent);background:var(--panel-3);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-primary{border:none;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#06101f;font-weight:650;}
+  .btn-primary:hover:not(:disabled){filter:brightness(1.08);background:linear-gradient(135deg,#38bdf8,#6366f1);}
+  .btn-ghost{background:transparent;border-color:var(--border);color:var(--text-dim);}
+  .btn-ghost:hover:not(:disabled){color:var(--text);}
+  .btn-sm{padding:3px 8px;font-size:12px;border-radius:7px;}
+  .btn-xs{padding:2px 7px;font-size:11.5px;border-radius:6px;}
+  .btn-danger{color:#fecaca;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08);}
+  .btn-danger:hover:not(:disabled){border-color:var(--red);background:rgba(248,113,113,.15);}
+  .link{background:none;border:none;padding:0;color:var(--accent);cursor:pointer;font-size:12.5px;}
+  .link:hover{text-decoration:underline;}
+
+  /* ---------- pipeline table ---------- */
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.22);}
+  .tbl-wrap{overflow:auto;}
+  table.tbl{width:100%;border-collapse:collapse;}
+  table.tbl thead th{position:sticky;top:0;z-index:2;background:var(--bg-elev);text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.04em;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap;}
+  table.tbl td{padding:10px 12px;border-bottom:1px solid rgba(30,42,68,.55);vertical-align:middle;font-size:13px;}
+  table.tbl tbody tr{cursor:pointer;transition:background .12s;}
+  table.tbl tbody tr:hover{background:rgba(56,189,248,.045);}
+  table.tbl tbody tr.selected{background:rgba(56,189,248,.085);}
+  table.tbl tbody tr.selected td:first-child{box-shadow:inset 3px 0 0 var(--accent);}
+  table.tbl tbody tr:last-child td{border-bottom:none;}
+  .ck{width:40px;text-align:center !important;}
+  input[type=checkbox]{width:15px;height:15px;accent-color:#38bdf8;cursor:pointer;vertical-align:middle;}
+  .st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap;}
+  .st .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .st.success{color:#6ee7b7;} .st.success .dot{background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.15);}
+  .st.failed{color:#fca5a5;} .st.failed .dot{background:var(--red);box-shadow:0 0 0 3px rgba(248,113,113,.15);}
+  .st.running{color:#7dd3fc;} .st.running .dot{background:var(--accent);animation:pulse 1.3s infinite;}
+  .st.waiting{color:#fcd34d;} .st.waiting .dot{background:var(--amber);box-shadow:0 0 0 3px rgba(251,191,36,.15);}
+  .st.canceled{color:#94a3b8;} .st.canceled .dot{background:#64748b;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(56,189,248,.5);}70%{box-shadow:0 0 0 6px rgba(56,189,248,0);}100%{box-shadow:0 0 0 0 rgba(56,189,248,0);}}
+
+  .p-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .p-name{background:none;border:none;padding:0;color:#f1f5fb;font-size:13.5px;font-weight:600;cursor:pointer;text-align:left;}
+  .p-name:hover{color:var(--accent);text-decoration:underline;}
+  .p-sub{margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);}
+  .tag{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;border:1px solid var(--border);color:var(--text-dim);background:rgba(111,132,166,.09);white-space:nowrap;}
+  .tag.env{color:#93c5fd;border-color:rgba(96,165,250,.35);background:rgba(59,130,246,.1);}
+  .tag.env.prod{color:#fda4af;border-color:rgba(251,113,133,.35);background:rgba(244,63,94,.1);}
+  .tag.env.staging{color:#fcd34d;border-color:rgba(251,191,36,.32);background:rgba(245,158,11,.1);}
+  .tag.tagcore{color:#c4b5fd;border-color:rgba(167,139,250,.35);background:rgba(139,92,246,.12);}
+  .repo-chip{display:inline-flex;align-items:center;gap:4px;border:1px dashed var(--border-2);background:rgba(56,189,248,.05);color:#9dd3ff;border-radius:6px;padding:1px 6px;font-size:11px;cursor:pointer;font-family:"Cascadia Code",Consolas,monospace;}
+  .repo-chip:hover{border-style:solid;border-color:var(--accent);color:#d7f2ff;}
+  .rel-badge{border:1px solid var(--border-2);background:var(--bg);color:var(--text-dim);border-radius:999px;padding:1px 7px;font-size:11px;cursor:pointer;white-space:nowrap;}
+  .rel-badge:hover{border-color:var(--accent);color:var(--text);}
+  .rel-badge.out{color:#93c5fd;border-color:rgba(96,165,250,.4);}
+  .rel-badge.in{color:#c4b5fd;border-color:rgba(167,139,250,.4);}
+  .rel-badge.cycle{color:#fecaca;border-color:rgba(248,113,113,.55);background:rgba(248,113,113,.1);}
+  .lock-badge{font-size:10.5px;color:#fca5a5;border:1px solid rgba(248,113,113,.35);border-radius:999px;padding:1px 6px;}
+
+  .run-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);}
+  .branch{font-family:"Cascadia Code",Consolas,monospace;font-size:11.5px;color:#a5c8ff;background:rgba(56,189,248,.09);padding:1px 6px;border-radius:5px;}
+  .run-meta{margin-top:3px;font-size:11.5px;color:var(--muted);}
+  .param-cell{display:flex;flex-direction:column;gap:2px;background:rgba(11,18,32,.55);border:1px solid var(--border);border-radius:8px;padding:5px 8px;cursor:pointer;text-align:left;max-width:220px;min-width:130px;}
+  .param-cell:hover{border-color:var(--accent);background:rgba(56,189,248,.06);}
+  .param-cell .row{display:flex;gap:5px;align-items:baseline;font-size:11.5px;overflow:hidden;}
+  .param-cell .k{color:var(--muted);flex-shrink:0;}
+  .param-cell .v{color:#cfe3ff;font-family:"Cascadia Code",Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .param-cell .more{font-size:10.5px;color:var(--muted);}
+  .ops{white-space:nowrap;}
+  .ops .btn{margin-right:4px;}
+  .muted{color:var(--muted);} .dim{color:var(--text-dim);}
+
+  /* ---------- grouped cards view ---------- */
+  .groups-grid{display:grid;gap:12px;}
+  .gcard{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+  .gc-head{display:flex;align-items:center;gap:10px;padding:11px 14px;background:rgba(15,23,42,.6);border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  .gc-head h3{margin:0;font-size:14px;font-weight:650;color:#f1f5fb;}
+  .gc-agg{font-size:12px;color:var(--text-dim);display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .gc-actions{margin-left:auto;display:flex;gap:6px;}
+  .gc-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid rgba(30,42,68,.5);cursor:pointer;transition:background .12s;flex-wrap:wrap;}
+  .gc-row:last-child{border-bottom:none;}
+  .gc-row:hover{background:rgba(56,189,248,.045);}
+  .gc-row.selected{background:rgba(56,189,248,.085);box-shadow:inset 3px 0 0 var(--accent);}
+  .gc-name{min-width:230px;flex:1.2;}
+  .gc-name .t{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:600;color:#f1f5fb;}
+  .gc-mid{flex:1;min-width:180px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);}
+  .gc-params{flex-shrink:0;}
+
+  /* ---------- smart service view ---------- */
+  .smart-list{display:flex;flex-direction:column;gap:10px;}
+  .smart-row{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:12px 14px;flex-wrap:wrap;transition:border-color .12s;}
+  .smart-row:hover{border-color:var(--border-2);}
+  .smart-row.selected{border-color:rgba(56,189,248,.5);background:rgba(56,189,248,.05);}
+  .smart-main{min-width:190px;display:flex;align-items:flex-start;gap:9px;}
+  .service-name{font-size:14.5px;font-weight:650;color:#f8fafc;}
+  .env-cells{display:flex;gap:8px;flex-wrap:wrap;flex:1;}
+  .env-cell{display:flex;flex-direction:column;gap:3px;min-width:118px;background:var(--bg);border:1px solid var(--border-2);border-radius:10px;padding:8px 10px;cursor:pointer;text-align:left;transition:all .12s;}
+  .env-cell:hover{border-color:var(--accent);transform:translateY(-1px);}
+  .env-cell .ec-top{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-dim);}
+  .env-cell .ec-st{font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:5px;}
+  .env-cell .ec-br{font-size:11px;color:var(--muted);font-family:"Cascadia Code",Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .env-cell.success{border-left:3px solid var(--green);} .env-cell.success .ec-st{color:#6ee7b7;}
+  .env-cell.failed{border-left:3px solid var(--red);background:rgba(248,113,113,.06);} .env-cell.failed .ec-st{color:#fca5a5;}
+  .env-cell.running{border-left:3px solid var(--accent);} .env-cell.running .ec-st{color:#7dd3fc;}
+  .env-cell.waiting{border-left:3px solid var(--amber);} .env-cell.waiting .ec-st{color:#fcd34d;}
+  .env-cell.canceled{border-left:3px solid #64748b;opacity:.78;} .env-cell.canceled .ec-st{color:#94a3b8;}
+  .smart-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-left:auto;}
+
+  /* ---------- repos ---------- */
+  .repo-list{display:flex;flex-direction:column;gap:10px;}
+  .repo-card{display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:13px 16px;transition:border-color .12s,background .12s;cursor:pointer;flex-wrap:wrap;}
+  .repo-card:hover{border-color:var(--border-2);background:#131e35;}
+  .rc-main{flex:1;min-width:300px;}
+  .rc-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .rc-name{background:none;border:none;padding:0;color:#f1f5fb;font-size:14px;font-weight:650;cursor:pointer;}
+  .rc-name:hover{color:var(--accent);text-decoration:underline;}
+  .rc-path{font-size:11.5px;color:var(--muted);font-family:"Cascadia Code",Consolas,monospace;margin-top:3px;}
+  .rc-desc{font-size:12px;color:var(--text-dim);margin-top:5px;line-height:1.5;}
+  .rc-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;}
+  .rc-side{display:flex;align-items:center;gap:18px;flex-shrink:0;flex-wrap:wrap;}
+  .rc-stat{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--muted);min-width:74px;}
+  .rc-stat b{font-size:12.5px;color:var(--text-dim);font-weight:600;}
+  .rc-stat b.rel{color:#7dd3fc;}
+  .star-btn{border:none;background:none;font-size:16px;color:#475569;cursor:pointer;padding:2px;}
+  .star-btn.on{color:#fbbf24;}
+  .access{display:inline-flex;align-items:center;gap:3px;font-size:11px;border-radius:999px;padding:1px 7px;border:1px solid var(--border-2);color:var(--text-dim);}
+  .access.a40{color:#fcd34d;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08);}
+  .access.a30{color:#93c5fd;border-color:rgba(96,165,250,.35);background:rgba(96,165,250,.08);}
+  .access.a20{color:#c4b5fd;border-color:rgba(167,139,250,.35);background:rgba(167,139,250,.08);}
+  .vis{font-size:11px;border-radius:999px;padding:1px 7px;border:1px solid var(--border-2);color:var(--text-dim);}
+  .vis.private{color:#fdba74;border-color:rgba(251,146,60,.35);}
+  .vis.internal{color:#86efac;border-color:rgba(74,222,128,.35);}
+  .archived-tag{color:#94a3b8;border-color:#475569;}
+
+  /* repo detail header */
+  .repo-hero{background:linear-gradient(135deg,rgba(56,189,248,.09),rgba(99,102,241,.07)),var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:14px;}
+  .repo-hero .rh-top{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;}
+  .repo-hero h2{margin:0;font-size:20px;font-weight:680;color:#f8fafc;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .rh-desc{margin:7px 0 0;font-size:12.5px;color:var(--text-dim);line-height:1.6;}
+  .rh-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px;}
+  .rh-meta .m{background:rgba(11,18,32,.45);border:1px solid var(--border);border-radius:9px;padding:8px 10px;}
+  .rh-meta .m small{display:block;font-size:10.5px;color:var(--muted);margin-bottom:3px;letter-spacing:.03em;}
+  .rh-meta .m span{font-size:12.5px;color:var(--text);}
+  .section-head{display:flex;align-items:center;gap:10px;margin:16px 0 10px;flex-wrap:wrap;}
+  .section-head h3{margin:0;font-size:15px;font-weight:650;color:#f1f5fb;display:flex;align-items:center;gap:8px;}
+  .section-head .sh-sub{font-size:12px;color:var(--muted);}
+
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:46px 20px;color:var(--muted);gap:8px;font-size:13px;}
+  .empty .big{font-size:28px;opacity:.5;}
+  .hint-box{display:flex;align-items:center;gap:8px;font-size:12px;color:#9dd3ff;background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.22);border-radius:9px;padding:8px 12px;margin-bottom:12px;line-height:1.55;}
+
+  /* ---------- selection bar ---------- */
+  .sel-bar{position:fixed;left:calc(50% + 123px);bottom:18px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;background:#13203a;border:1px solid rgba(56,189,248,.45);box-shadow:0 16px 44px rgba(0,0,0,.5);border-radius:12px;padding:9px 14px;font-size:12.5px;color:var(--text-dim);max-width:calc(100vw - 300px);flex-wrap:wrap;}
+  .sel-bar b{color:var(--accent);}
+  .sel-bar .sep{width:1px;height:18px;background:var(--border-2);}
+
+  /* ---------- modal / drawer / toast ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(2,6,18,.62);backdrop-filter:blur(3px);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:56px 20px 20px;overflow:auto;}
+  .modal{width:min(760px,96vw);background:var(--panel);border:1px solid var(--border-2);border-radius:15px;box-shadow:0 28px 70px rgba(0,0,0,.6);overflow:hidden;display:flex;flex-direction:column;max-height:calc(100vh - 84px);}
+  .modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 13px;border-bottom:1px solid var(--border);background:rgba(15,23,42,.6);}
+  .modal-head h2{margin:0;font-size:16.5px;font-weight:650;color:#f8fafc;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .modal-head .m-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+  .x-btn{border:none;background:rgba(111,132,166,.12);color:var(--text-dim);width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:13px;flex-shrink:0;}
+  .x-btn:hover{background:rgba(248,113,113,.18);color:#fecaca;}
+  .modal-body{padding:16px 18px;overflow:auto;flex:1;min-height:0;}
+  .modal-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--border);background:rgba(15,23,42,.55);flex-wrap:wrap;}
+  .mf-left{margin-right:auto;font-size:12.5px;color:var(--text-dim);display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .warn-text{color:#fcd34d;} .err-text{color:#fca5a5;}
+
+  .param-section{margin-bottom:16px;}
+  .param-section h3{margin:0 0 8px;font-size:12px;letter-spacing:.05em;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px;}
+  .param-table{width:100%;border-collapse:collapse;background:rgba(11,18,32,.5);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .param-table td{padding:7px 10px;border-bottom:1px solid rgba(30,42,68,.6);font-size:12.5px;vertical-align:top;}
+  .param-table tr:last-child td{border-bottom:none;}
+  .param-table .k{font-family:"Cascadia Code",Consolas,monospace;color:#a5c8ff;width:34%;}
+  .param-table .d{color:var(--muted);width:30%;}
+  .param-table .v{font-family:"Cascadia Code",Consolas,monospace;color:#e6edf7;word-break:break-all;}
+  .param-table .v.enc{color:#94a3b8;letter-spacing:.12em;}
+
+  .field{margin-bottom:14px;}
+  .field > label.fl{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text-dim);margin-bottom:6px;}
+  .field .fk{font-family:"Cascadia Code",Consolas,monospace;font-weight:400;font-size:11px;color:var(--muted);background:rgba(111,132,166,.1);border-radius:5px;padding:1px 5px;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .pchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border-2);background:var(--bg);color:var(--text-dim);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;transition:all .12s;}
+  .pchip:hover{border-color:var(--accent);}
+  .pchip.on{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.6);color:#d7f2ff;}
+  .pchip .kind{font-size:10px;color:var(--muted);border:1px solid var(--border-2);border-radius:4px;padding:0 3px;}
+  .pchip.on .kind{color:#bfe9ff;border-color:rgba(56,189,248,.4);}
+  .chk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);cursor:pointer;margin-right:14px;}
+  .combo-preview{background:rgba(11,18,32,.55);border:1px solid var(--border);border-radius:10px;padding:9px 12px;max-height:130px;overflow:auto;font-size:12px;color:var(--text-dim);}
+  .combo-preview ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px;}
+  .combo-preview .more{color:var(--muted);margin-top:4px;}
+  .tasks{display:flex;flex-direction:column;gap:6px;}
+  .task{display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:rgba(11,18,32,.45);font-size:12.5px;}
+  .task .tk-ico{width:18px;text-align:center;flex-shrink:0;color:var(--muted);}
+  .task .tk-name{font-family:"Cascadia Code",Consolas,monospace;font-size:12px;color:#dbeafe;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .task .tk-msg{font-size:12px;color:var(--muted);white-space:nowrap;}
+  .task.s-running .tk-ico{color:var(--accent);animation:spin 1s linear infinite;display:inline-block;}
+  .task.s-success{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.06);} .task.s-success .tk-ico{color:var(--green);} .task.s-success .tk-msg{color:#6ee7b7;}
+  .task.s-failed{border-color:rgba(248,113,113,.4);} .task.s-failed .tk-ico{color:var(--red);} .task.s-failed .tk-msg{color:#fca5a5;}
+  .task.s-skipped{opacity:.55;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* relation drawer */
+  .drawer-wrap{position:fixed;inset:0;z-index:55;display:flex;justify-content:flex-end;}
+  .drawer-scrim{position:absolute;inset:0;background:rgba(2,6,18,.45);}
+  .drawer{position:relative;width:min(470px,94vw);height:100%;background:var(--panel);border-left:1px solid var(--border-2);box-shadow:-20px 0 60px rgba(0,0,0,.5);display:flex;flex-direction:column;animation:slidein .18s ease-out;}
+  @keyframes slidein{from{transform:translateX(24px);opacity:.6;}to{transform:none;opacity:1;}}
+  .drawer .modal-head{padding:15px 16px 12px;}
+  .drawer .modal-body{padding:14px 16px;}
+  .rel-flow{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+  .rel-col{display:flex;flex-direction:column;gap:5px;flex:1;min-width:118px;}
+  .rel-col small{font-size:10.5px;color:var(--muted);letter-spacing:.05em;}
+  .rel-node{border:1px solid var(--border-2);background:var(--bg);border-radius:8px;padding:6px 8px;font-size:12px;cursor:pointer;text-align:left;color:var(--text);width:100%;}
+  .rel-node:hover{border-color:var(--accent);}
+  .rel-node.current{border-color:var(--accent);background:rgba(56,189,248,.1);}
+  .rel-node small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;}
+  .rel-arrow{color:var(--muted);font-size:15px;flex-shrink:0;}
+  .rel-list-sec h4{margin:12px 0 6px;font-size:12px;color:var(--muted);letter-spacing:.04em;font-weight:600;}
+  .rel-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:rgba(11,18,32,.45);margin-bottom:6px;cursor:pointer;}
+  .rel-item:hover{border-color:var(--accent);}
+  .rel-item .ri-main{flex:1;min-width:0;}
+  .rel-item .ri-name{font-size:12.5px;font-weight:600;color:#f1f5fb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rel-item .ri-sub{font-size:11px;color:var(--muted);margin-top:2px;}
+  .rel-type{font-size:10.5px;border-radius:5px;padding:1px 6px;border:1px solid var(--border-2);color:var(--text-dim);white-space:nowrap;}
+  .rel-type.artifact{color:#fcd34d;border-color:rgba(251,191,36,.35);}
+  .rel-type.trigger{color:#93c5fd;border-color:rgba(96,165,250,.35);}
+
+  /* ---------- JetBrains 风格菜单栏 ---------- */
+  .menubar{flex-shrink:0;height:32px;display:flex;align-items:center;gap:1px;padding:0 8px;border-bottom:1px solid var(--border);background:rgba(15,23,42,.72);font-size:12.5px;position:relative;z-index:40;}
+  .menu-root{position:relative;}
+  .menu-title{border:none;background:none;color:var(--text-dim);padding:5px 10px;border-radius:6px;cursor:pointer;font-size:12.5px;line-height:1.4;white-space:nowrap;}
+  .menu-title:hover,.menu-title.open{background:rgba(56,189,248,.13);color:#eaf7ff;}
+  .menu-drop{position:absolute;top:calc(100% + 3px);left:0;min-width:252px;background:#101a2f;border:1px solid var(--border-2);border-radius:10px;box-shadow:0 18px 44px rgba(0,0,0,.55);padding:5px;z-index:80;}
+  .menu-item{display:flex;align-items:center;gap:6px;width:100%;padding:6px 9px;border:none;background:none;color:var(--text-dim);font-size:12.5px;border-radius:6px;cursor:pointer;text-align:left;white-space:nowrap;}
+  .menu-item:hover:not(:disabled){background:rgba(56,189,248,.14);color:#f1f5fb;}
+  .menu-item:disabled,.menu-item.disabled{opacity:.42;cursor:not-allowed;}
+  .menu-item .mi-check{width:14px;flex-shrink:0;color:var(--accent);font-size:11px;text-align:center;}
+  .menu-item .mi-label{flex:1;}
+  .menu-item .mi-hint{color:var(--muted);font-size:11px;margin-left:26px;font-family:"Cascadia Code",Consolas,monospace;}
+  .menu-sep{height:1px;background:var(--border);margin:4px 6px;}
+
+  /* ---------- 底部工具窗口（终端 / 运行输出） ---------- */
+  .toolwin{flex-shrink:0;display:flex;flex-direction:column;height:232px;min-height:120px;border-top:1px solid var(--border-2);background:#0a1120;}
+  .toolwin.max{height:56vh;}
+  .tw-head{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 8px 0 6px;background:rgba(15,23,42,.9);border-bottom:1px solid var(--border);flex-shrink:0;}
+  .tw-tabs{display:flex;align-items:center;gap:2px;height:100%;}
+  .tw-tab{display:flex;align-items:center;gap:6px;height:100%;padding:0 13px;border:none;background:none;color:var(--muted);font-size:12px;cursor:pointer;border-bottom:2px solid transparent;}
+  .tw-tab:hover{color:var(--text);}
+  .tw-tab.on{color:#eaf7ff;border-bottom-color:var(--accent);font-weight:600;}
+  .tw-actions{display:flex;align-items:center;gap:2px;}
+  .tw-ibtn{border:none;background:none;color:var(--muted);font-size:11.5px;cursor:pointer;padding:4px 7px;border-radius:6px;white-space:nowrap;}
+  .tw-ibtn:hover{background:rgba(111,132,166,.15);color:var(--text);}
+  .term-tabs{display:flex;align-items:center;gap:2px;padding:4px 8px 0;background:#0b1324;border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto;}
+  .term-tab{display:flex;align-items:center;gap:6px;padding:4px 8px 5px 10px;font-size:11.5px;color:var(--muted);border:1px solid transparent;border-bottom:none;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;}
+  .term-tab.on{background:#0a1120;border-color:var(--border);color:#dbeafe;}
+  .term-tab .dot-ico{font-size:10px;color:var(--accent);}
+  .term-tab .term-x{border:none;background:none;color:var(--muted);font-size:10px;cursor:pointer;padding:1px 3px;border-radius:4px;}
+  .term-tab .term-x:hover{background:rgba(248,113,113,.2);color:#fecaca;}
+  .term-add{border:none;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 7px;border-radius:5px;}
+  .term-add:hover{background:rgba(111,132,166,.15);color:var(--text);}
+  .term-cwd{margin-left:auto;font-size:11px;color:var(--muted);font-family:"Cascadia Code",Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px 4px;max-width:46%;}
+  .term-body{flex:1;min-height:0;overflow:auto;padding:7px 12px 10px;font-family:"Cascadia Code",Consolas,"Courier New",monospace;font-size:12px;line-height:1.65;color:#c7d6ee;background:#0a1120;}
+  .tline{white-space:pre-wrap;word-break:break-word;}
+  .tline.cmd{color:#eaf7ff;}
+  .tline.cmd .tprompt,.tprompt{color:#7dd3fc;margin-right:6px;white-space:nowrap;}
+  .tline.out{color:#c7d6ee;}
+  .tline.dim{color:#7f93b3;}
+  .tline.ok{color:#6ee7b7;}
+  .tline.err{color:#fca5a5;}
+  .tline.warn{color:#fcd34d;}
+  .tline.prompt-line{display:flex;align-items:center;}
+  .tinput{flex:1;min-width:40px;background:transparent;border:none;outline:none;color:#eaf7ff;font:inherit;padding:0 0 0 0;caret-color:#38bdf8;}
+  .tinput::placeholder{color:#5b6f92;}
+
+  /* ---------- 命令面板 & 快捷键参考 ---------- */
+  .palette-overlay{align-items:flex-start;padding-top:86px;}
+  .palette-modal{width:min(660px,94vw);max-height:74vh;}
+  .pal-head{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--border);}
+  .pal-head .pico{color:var(--muted);font-size:14px;}
+  .pal-head input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14px;padding:3px 0;}
+  .pal-head input::placeholder{color:var(--muted);font-size:12.8px;}
+  .pal-head .esc{font-size:10.5px;color:var(--muted);border:1px solid var(--border-2);border-radius:5px;padding:1px 6px;white-space:nowrap;}
+  .pal-list{overflow:auto;padding:6px;max-height:52vh;min-height:170px;}
+  .pal-sec{padding:7px 9px 3px;font-size:10.5px;letter-spacing:.06em;color:var(--muted);}
+  .pal-item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 9px;border:none;background:none;border-radius:8px;color:var(--text-dim);font-size:12.8px;cursor:pointer;text-align:left;}
+  .pal-item:hover{background:rgba(56,189,248,.07);color:var(--text);}
+  .pal-item.active{background:rgba(56,189,248,.14);color:#f1f5fb;}
+  .pal-cat{font-size:10.5px;border-radius:5px;padding:1px 6px;border:1px solid var(--border-2);color:var(--muted);flex-shrink:0;min-width:44px;text-align:center;background:rgba(11,18,32,.5);}
+  .pal-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pal-title mark{background:rgba(56,189,248,.3);color:#eaf7ff;border-radius:3px;padding:0 1px;}
+  .pal-hint{font-size:11px;color:var(--muted);font-family:"Cascadia Code",Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;}
+  .pal-empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.9;}
+  .pal-foot{display:flex;align-items:center;gap:14px;padding:8px 14px;border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);background:rgba(15,23,42,.55);flex-wrap:wrap;}
+  .pal-foot .sp{margin-left:auto;}
+  kbd.kb,.pal-foot kbd{font-family:inherit;background:rgba(111,132,166,.14);border:1px solid var(--border-2);border-radius:5px;padding:1px 5px;font-size:11px;color:var(--text-dim);white-space:nowrap;}
+  .kbd-table{width:100%;border-collapse:collapse;}
+  .kbd-table td{padding:7px 8px;border-bottom:1px solid rgba(30,42,68,.6);font-size:12.5px;color:var(--text-dim);}
+  .kbd-table tr:last-child td{border-bottom:none;}
+  .kbd-table td:last-child{text-align:right;white-space:nowrap;}
+  .kbd-group{margin:13px 0 6px;font-size:11px;color:var(--muted);letter-spacing:.06em;font-weight:600;}
+  .kbd-group:first-child{margin-top:0;}
+  .tag.tagprod{background:rgba(244,63,94,.16);border-color:rgba(251,113,133,.55);color:#fda4af;font-weight:600;}
+  .tag.suppressed{opacity:.5;text-decoration:line-through;}
+  .tagprod-mini{font-size:9.5px;color:#fda4af;border:1px solid rgba(251,113,133,.4);border-radius:4px;padding:0 3px;margin-left:2px;vertical-align:1px;}
+  .ops .btn{margin-right:4px;} .ops .btn:last-child{margin-right:0;}
+  .tag-list{display:flex;flex-direction:column;gap:6px;}
+  .tag-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;}
+  .tag-row .spacer{flex:1;}
+  .rel-tbl{width:100%;border-collapse:collapse;}
+  .rel-tbl th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);}
+  .rel-tbl td{padding:8px;border-bottom:1px solid rgba(30,42,68,.55);font-size:12.5px;}
+  .rel-tbl tr:last-child td{border-bottom:none;}
+  .upd-vers{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:var(--text-dim);}
+  .upd-vers .vv{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;padding:3px 9px;border-radius:8px;border:1px solid var(--border-2);background:var(--bg);color:var(--text);}
+  .upd-vers .vv.new{border-color:rgba(56,189,248,.55);color:#d7f2ff;background:rgba(56,189,248,.1);}
+  .upd-notes{background:rgba(11,18,32,.55);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.8;color:var(--text-dim);margin-bottom:14px;}
+  .upd-notes ul{margin:0;padding-left:18px;}
+  .upd-progress{background:rgba(11,18,32,.55);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;}
+  .upd-progress .bar{height:8px;border-radius:999px;background:var(--border);overflow:hidden;margin-top:7px;}
+  .upd-progress .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#6366f1);transition:width .12s linear;}
+  .upd-progress .pl{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text-dim);}
+  .upd-progress .pl b{color:var(--accent);}
+  .toast-wrap{position:fixed;right:20px;bottom:20px;z-index:90;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;}
+  .toast{background:#13203a;border:1px solid var(--border-2);color:var(--text);border-radius:10px;padding:9px 14px;font-size:12.5px;box-shadow:0 12px 34px rgba(0,0,0,.45);animation:slidein .18s;max-width:420px;}
+  .toast.ok{border-color:rgba(52,211,153,.45);}
+</style>
+</head>
+<body>
+<div id="app" class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs>
+        <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#lg)" opacity="0.18"/>
+        <rect x="2.5" y="2.5" width="43" height="43" rx="11.5" fill="none" stroke="url(#lg)" stroke-opacity="0.65"/>
+        <path d="M18 16 L29.5 23 M18 32 L29.5 25" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="15" cy="16" r="3.2" fill="#38bdf8"/><circle cx="15" cy="32" r="3.2" fill="#818cf8"/><circle cx="33" cy="24" r="3.6" fill="#e0f2fe"/>
+      </svg>
+      <strong>云舵</strong><span class="en">FLOWDECK</span><span class="proto-tag">原型</span>
+    </div>
+    <div class="gsearch">
+      <span class="ico">⌕</span>
+      <input id="gsearch" type="text" placeholder="搜索 如 order prod" autocomplete="off" />
+      <button id="gsearch-clear" class="clr-btn" data-action="search-clear" title="清除">✕</button>
+      <button id="gsearch-mode" class="mode-btn" data-action="search-mode" title="切换正则模式">.*</button>
+      <div id="gsearch-bar" class="sbar"><span id="gsearch-info"></span><label id="gsearch-full" style="display:none;"><input type="checkbox" id="search-fulltext"> 匹配全文</label></div>
+    </div>
+    <div class="top-right">
+      <button class="btn btn-ghost btn-sm" data-action="open-palette" title="命令面板 (Ctrl+Shift+A)">⌘ 命令面板</button>
+      <label class="org-pick">组织
+        <select class="inp"><option>星云科技</option><option>星云科技（预发）</option></select>
+      </label>
+      <button class="btn btn-ghost btn-sm" data-action="open-update" title="检查更新">v1.2.0 <span style="color:#fbbf24;">↑</span></button>
+      <button class="btn btn-ghost btn-sm" data-action="refresh" title="刷新">刷新</button>
+      <span class="user-chip"><span class="av">李</span>李工</span>
+    </div>
+  </header>
+  <div id="menubar" class="menubar"></div>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <main class="main">
+      <div id="main-scroll" class="main-scroll"></div>
+      <div id="terminal-wrap"></div>
+    </main>
+  </div>
+  <div id="sel-bar"></div>
+  <div id="modal-root"></div>
+  <div id="drawer-root"></div>
+  <div id="toast-wrap" class="toast-wrap"></div>
+</div>
+<script>
+/* ============================================================
+   云舵 FlowDeck 交互原型（纯前端 + 模拟数据）
+   重点演示：流水线/代码仓的分组与分类导航、代码组树、仓库↔流水线双向关联、
+   人性化列表（列表/分组卡片/服务聚合行）、参数弹框、调用关系、参数矩阵批量运行
+   ============================================================ */
+const STATUS = { success:{t:'成功',ico:'✓'}, failed:{t:'失败',ico:'✕'}, running:{t:'运行中',ico:'◐'}, waiting:{t:'等待中',ico:'◔'}, canceled:{t:'已终止',ico:'—'} };
+const ENV_LABEL = { prod:'正式', staging:'预发', test:'测试', dev:'日常' };
+const REL_TYPE = { trigger:'触发', artifact:'制品依赖', runtime:'运行时' };
+const ACCESS_LABEL = { 40:'管理员', 30:'开发者', 20:'浏览者' };
+const GATE_KEYS = ['gateway-core-prod','order-api-prod','user-center-prod','user-center-smoke','pay-gateway-prod','pay-reconcile-prod','notify-service-prod','report-engine-prod','data-sync-prod','data-verify','gateway-core-staging','web-portal-prod','web-portal-test','search-service-prod','base-lib-release','legacy-report','archive-clean','order-api-staging','order-api-dev'];
+
+/* ---------- 流水线模拟数据 ---------- */
+const P_GROUPS = ['发版流水线','平台服务','支付核心','数据服务','前端','定时任务','未分组'];
+const P_TAGS = ['核心','发版','测试','定时','对外'];
+const RAW_P = [
+  ['ord-prod','order-api-prod','order-api','prod','发版流水线',['核心','发版'],'gateway-core-prod','success','master','3 分钟前','3m12s','张伟','部署','order-api',['核心仓','对外'],true,true,'prod-hz'],
+  ['ord-stg','order-api-staging','order-api','staging','发版流水线',['发版'],null,'running','release/1.8','1 分钟前','1m02s','李工','构建','order-api',['核心仓','对外'],true,true,'staging-hz'],
+  ['ord-dev','order-api-dev','order-api','dev','平台服务',['测试'],null,'failed','develop','22 分钟前','2m40s','王敏','单元测试','order-api',['核心仓','对外'],true,false,'dev-hz'],
+  ['usr-prod','user-center-prod','user-center','prod','发版流水线',['核心','发版'],'gateway-core-prod','success','master','12 分钟前','4m05s','张伟','部署','user-center',['核心仓'],true,true,'prod-hz'],
+  ['usr-smoke','user-center-smoke','user-center','test','平台服务',['测试'],'user-center-prod','waiting','master','6 分钟前','0m48s','赵蕾','人工卡点','user-center',['核心仓'],false,true,'test-hz'],
+  ['pay-prod','pay-gateway-prod','pay-gateway','prod','支付核心',['核心','发版'],null,'running','master','4 分钟前','2m18s','李工','构建','pay-gateway',['核心仓','对外'],true,true,'pay-prod'],
+  ['pay-rec','pay-reconcile-prod','reconcile-job','prod','支付核心',['核心'],'pay-gateway-prod','success','master','38 分钟前','5m21s','王敏','部署','reconcile-job',['核心仓'],true,false,'pay-prod'],
+  ['notify-prod','notify-service-prod','notify-service','prod','平台服务',['核心'],'pay-reconcile-prod','success','master','1 小时前','1m34s','张伟','部署','notify-service',['核心仓'],false,false,'prod-hz'],
+  ['rep-prod','report-engine-prod','report-engine','prod','数据服务',['核心','定时'],'data-sync-prod','failed','master','15 分钟前','6m02s','赵蕾','数据校验','report-engine',['数据'],true,true,'data-prod'],
+  ['sync-prod','data-sync-prod','data-sync','prod','数据服务',['定时'],null,'success','master','2 小时前','8m15s','系统定时','部署','data-sync',['数据'],true,false,'data-prod'],
+  ['data-verify','data-verify','data-sync','test','数据服务',['测试'],null,'success','develop','3 小时前','3m30s','王敏','校验','data-sync',['数据'],false,false,'test-hz'],
+  ['gw-prod','gateway-core-prod','gateway-core','prod','平台服务',['核心','发版'],null,'success','master','25 分钟前','2m03s','李工','部署','gateway-core',['核心仓','基础组件'],true,true,'prod-hz'],
+  ['gw-stg','gateway-core-staging','gateway-core','staging','平台服务',['发版'],null,'canceled','release/1.8','4 小时前','0m41s','李工','构建','gateway-core',['核心仓','基础组件'],true,false,'staging-hz'],
+  ['web-prod','web-portal-prod','web-portal','prod','前端',['核心','发版'],null,'success','master','1 小时前','2m26s','赵蕾','部署','web-portal',['前端','核心仓'],true,false,'prod-hz'],
+  ['web-test','web-portal-test','web-portal','test','前端',['测试'],null,'failed','feature/new-home','50 分钟前','1m12s','王敏','构建','web-portal',['前端','核心仓'],false,false,'test-hz'],
+  ['search-prod','search-service-prod','search-service','prod','平台服务',['核心'],'gateway-core-prod','waiting','master','8 分钟前','0m36s','张伟','人工卡点','search-service',['核心仓'],false,false,'prod-hz'],
+  ['baselib','base-lib-release','base-lib','staging','平台服务',['发版'],null,'success','master','1 天前','3m58s','李工','发布','base-lib',['基础组件'],true,false,'staging-hz'],
+  ['legacy','legacy-report','legacy-report','dev','未分组',['测试'],null,'canceled','master','5 天前','0m22s','系统定时','构建','legacy-report',['归档'],false,false,'dev-hz'],
+  ['cron','archive-clean','archive-clean','prod','定时任务',['定时'],null,'success','master','2 小时前','0m45s','系统定时','清理','deploy-tools',['运维'],false,false,'prod-hz']
+];
+const PIPELINES = RAW_P.map(row => {
+  const [id, name, service, env, group, tags, , status, branch, relTime, duration, trigger, stage, repoId, repoRoles, fav, recent, cluster] = row;
+  const extra = [];
+  if (name === 'pay-gateway-prod') extra.push({k:'channel', desc:'支付渠道', v:'wechat,alipay'});
+  if (name === 'web-portal-prod') extra.push({k:'cdn', desc:'CDN 厂商', v:'cloud-cdn'});
+  if (name === 'report-engine-prod') extra.push({k:'report_date', desc:'报表日期', v:'T-1'});
+  return { id, name, service, env, envLabel:ENV_LABEL[env], group, tags, status, branch, relTime, duration, trigger, stage, repoId, repoRoles, fav, recent,
+    creator: trigger === '系统定时' ? '系统' : '李工', approval: status === 'waiting', envVal: env, cluster, extraParams: extra };
+});
+/* 绑定上下游关系（from → to） */
+const RELATIONS = [
+  {from:'gw-prod', to:'ord-prod', type:'trigger'},
+  {from:'gw-prod', to:'usr-prod', type:'trigger'},
+  {from:'gw-prod', to:'search-prod', type:'trigger'},
+  {from:'usr-prod', to:'usr-smoke', type:'trigger'},
+  {from:'pay-prod', to:'pay-rec', type:'trigger'},
+  {from:'pay-rec', to:'notify-prod', type:'artifact'},
+  {from:'sync-prod', to:'rep-prod', type:'artifact'},
+  {from:'sync-prod', to:'data-verify', type:'trigger'},
+  {from:'data-verify', to:'sync-prod', type:'trigger'}
+];
+const P_BY_ID = Object.fromEntries(PIPELINES.map(p => [p.id, p]));
+const pById = id => P_BY_ID[id];
+const pStatus = p => STATUS[p.status];
+const downstream = id => RELATIONS.filter(r => r.from === id);
+const upstream = id => RELATIONS.filter(r => r.to === id);
+function reaches(start, target, seen){
+  seen = seen || new Set();
+  if (start === target) return true;
+  if (seen.has(start)) return false;
+  seen.add(start);
+  return RELATIONS.filter(r => r.from === start).some(r => reaches(r.to, target, seen));
+}
+const inCycle = id => RELATIONS.some(r => r.from === id && reaches(r.to, id));
+const pUserParams = p => [{k:'envname', desc:'环境', v:p.envVal}, {k:'cluster', desc:'k8s 集群', v:p.cluster}].concat(p.extraParams || []);
+const pSysParams = p => [
+  {k:'CODEUP_TOKEN', desc:'代码库访问令牌', v:'••••', enc:true},
+  {k:'BUILD_EXECUTOR', desc:'流水线触发人', v:p.trigger},
+  {k:'BUILD_NUMBER', desc:'构建序号', v:'#128'},
+  {k:'PIPELINE_ID', desc:'流水线 ID', v:p.id === 'ord-prod' ? '5494054' : String(5494000 + p.id.length * 37)},
+  {k:'PIPELINE_NAME', desc:'流水线名称', v:p.name},
+  {k:'CI_COMMIT_REF_NAME', desc:'代码库的分支名或者 Tag 名', v:p.branch},
+  {k:'CI_COMMIT_ID', desc:'提交 ID', v:'a1b2c3d4'},
+  {k:'CI_COMMIT_TITLE', desc:'提交信息', v:'chore: update deploy config'},
+  {k:'DATETIME', desc:'运行时间', v:'2026-12-30 16:05:00'}
+];
+
+/* ---------- 代码仓 / 代码组模拟数据 ---------- */
+const REPO_GROUPS = [
+  {id:101, name:'平台研发', parentId:0, path:'platform'},
+  {id:102, name:'网关', parentId:101, path:'platform/gateway'},
+  {id:103, name:'用户中心', parentId:101, path:'platform/user-center'},
+  {id:104, name:'消息通知', parentId:101, path:'platform/notify'},
+  {id:201, name:'支付研发', parentId:0, path:'pay'},
+  {id:202, name:'支付网关', parentId:201, path:'pay/gateway'},
+  {id:203, name:'对账', parentId:201, path:'pay/reconcile'},
+  {id:301, name:'数据研发', parentId:0, path:'data'},
+  {id:302, name:'报表', parentId:301, path:'data/report'},
+  {id:303, name:'同步', parentId:301, path:'data/sync'},
+  {id:401, name:'前端研发', parentId:0, path:'frontend'},
+  {id:501, name:'基础架构', parentId:0, path:'infra'},
+  {id:601, name:'历史归档', parentId:0, path:'archive'}
+];
+const RG_BY_ID = Object.fromEntries(REPO_GROUPS.map(g => [g.id, g]));
+const REPOS = [
+  {id:'gateway-core', name:'gateway-core', groupId:102, desc:'统一接入网关：路由、限流、鉴权', defaultBranch:'master', visibility:'private', access:40, archived:false, tags:['核心仓','基础组件'], lang:'Go', activeAt:'2 小时前', activeTs:60, stars:18, fav:true, recent:true},
+  {id:'order-api', name:'order-api', groupId:101, desc:'订单核心服务（下单 / 履约 / 查询）', defaultBranch:'master', visibility:'private', access:30, archived:false, tags:['核心仓','对外'], lang:'Go', activeAt:'3 分钟前', activeTs:1, stars:12, fav:true, recent:true},
+  {id:'user-center', name:'user-center', groupId:103, desc:'用户与账号中心', defaultBranch:'master', visibility:'private', access:40, archived:false, tags:['核心仓'], lang:'Java', activeAt:'12 分钟前', activeTs:5, stars:21, fav:false, recent:true},
+  {id:'notify-service', name:'notify-service', groupId:104, desc:'短信 / 邮件 / 站内信通知服务', defaultBranch:'master', visibility:'internal', access:30, archived:false, tags:['核心仓'], lang:'Go', activeAt:'1 小时前', activeTs:20, stars:6, fav:false, recent:false},
+  {id:'pay-gateway', name:'pay-gateway', groupId:202, desc:'支付网关：渠道适配与签名', defaultBranch:'master', visibility:'private', access:40, archived:false, tags:['核心仓','对外'], lang:'Java', activeAt:'4 分钟前', activeTs:2, stars:16, fav:true, recent:true},
+  {id:'reconcile-job', name:'reconcile-job', groupId:203, desc:'支付对账批处理任务', defaultBranch:'master', visibility:'private', access:30, archived:false, tags:['核心仓'], lang:'Python', activeAt:'38 分钟前', activeTs:10, stars:5, fav:false, recent:false},
+  {id:'report-engine', name:'report-engine', groupId:302, desc:'报表计算与导出引擎', defaultBranch:'master', visibility:'private', access:30, archived:false, tags:['数据'], lang:'Java', activeAt:'15 分钟前', activeTs:6, stars:7, fav:false, recent:false},
+  {id:'data-sync', name:'data-sync', groupId:303, desc:'跨库数据同步与校验', defaultBranch:'master', visibility:'private', access:40, archived:false, tags:['数据'], lang:'Go', activeAt:'2 小时前', activeTs:55, stars:9, fav:false, recent:true},
+  {id:'web-portal', name:'web-portal', groupId:401, desc:'运维门户前端（Vue 3）', defaultBranch:'master', visibility:'internal', access:30, archived:false, tags:['前端','核心仓'], lang:'TypeScript', activeAt:'1 小时前', activeTs:18, stars:11, fav:true, recent:false},
+  {id:'base-lib', name:'base-lib', groupId:501, desc:'公共基础库（日志、配置、动效）', defaultBranch:'master', visibility:'internal', access:20, archived:false, tags:['基础组件'], lang:'Go', activeAt:'1 天前', activeTs:140, stars:24, fav:false, recent:false},
+  {id:'deploy-tools', name:'deploy-tools', groupId:501, desc:'发布与巡检脚本合集（尚未接入流水线）', defaultBranch:'main', visibility:'private', access:30, archived:false, tags:['运维'], lang:'Shell', activeAt:'3 天前', activeTs:400, stars:3, fav:false, recent:false},
+  {id:'search-service', name:'search-service', groupId:101, desc:'搜索服务：索引构建与查询', defaultBranch:'master', visibility:'private', access:30, archived:false, tags:['核心仓'], lang:'Java', activeAt:'8 分钟前', activeTs:4, stars:8, fav:false, recent:false},
+  {id:'legacy-report', name:'legacy-report', groupId:601, desc:'旧版报表（已停止迭代，仅保留查看）', defaultBranch:'master', visibility:'private', access:20, archived:true, tags:['归档'], lang:'PHP', activeAt:'5 天前', activeTs:1000, stars:1, fav:false, recent:false}
+];
+const REPO_BY_ID = Object.fromEntries(REPOS.map(r => [r.id, r]));
+const repoGroupPath = gid => { const parts = []; let g = RG_BY_ID[gid]; while (g) { parts.unshift(g.name); g = RG_BY_ID[g.parentId]; } return parts.join(' / '); };
+const repoFullPath = r => 'nimbus/' + RG_BY_ID[r.groupId].path + '/' + r.name;
+function subtreeIds(gid){
+  const ids = [gid];
+  REPO_GROUPS.filter(g => g.parentId === gid).forEach(g => { ids.push.apply(ids, subtreeIds(g.id)); });
+  return ids;
+}
+const relatedPipelines = repoId => PIPELINES.filter(p => p.repoId === repoId);
+const repoTagList = () => { const s = new Set(); REPOS.forEach(r => r.tags.forEach(t => s.add(t))); return Array.from(s); };
+function repoGroupCount(gid){
+  const ids = subtreeIds(gid);
+  return REPOS.filter(r => ids.includes(r.groupId) && !r.archived).length;
+}
+
+/* ---------- 状态 ---------- */
+const state = {
+  section: 'pipelines',
+  nav: 'p-all',
+  repoDetail: null,
+  keyword: '',
+  quick: '',
+  viewMode: 'list',
+  sortRepos: 'active',
+  includeSubgroups: true,
+  expandedGroups: new Set([101, 201]),
+  selected: new Set(),
+  searchMode: 'fuzzy',
+  searchFullText: false,
+  searchError: '',
+  searchCount: 0,
+  hlRanges: {},
+  lastMatchIds: null,
+  allowSkip: false,
+  modal: null,     // {type:'params', id} | {type:'batch', ...}
+  relation: null,  // pipeline id
+  batch: null
+};
+const toastList = [];
+const UPDATE_INFO = {
+  current:'v1.2.0', latest:'v1.3.0',
+  notes:[
+    '新增：代码组树导航与仓库-流水线关联视图（代码仓 → 关联流水线）',
+    '新增：列表「运行时变量」列与运行参数弹框（加密项掩码）',
+    '新增：单流水线参数矩阵批量运行（分支/Tag 多选、笛卡尔积预览、等上一条结束再触发）',
+    '优化：调用关系徽标与影响提示，危险操作二次确认',
+    '修复：令牌到期前自动续期失败时的提示不清晰'
+  ],
+  assetName:'flowdeck-windows-amd64-installer.exe', assetSize:19503104, htmlUrl:'https://github.com/example/flowdeck/releases/tag/v1.3.0'
+};
+state.update = null;
+state.menu = null;
+state.palette = null;
+state.tagOverrides = {};
+state.releaseShown = {};
+state.releaseStore = {};
+state.ui = { sidebarVisible: true, focusMode: false };
+state.term = {
+  visible: true, toolTab: 'terminal', activeId: 't1', seq: 1, maximized: false,
+  tabs: {
+    t1: { id:'t1', title:'PowerShell 1', cwd:'~/work/nimbus/platform/order-api', lines:[
+      {k:'info', x:'PowerShell · 模拟终端'},
+      {k:'dim', x:'命令在本机执行，与云效凭据无关'}
+    ]}
+  }
+};
+let runOutputLines = [
+  {k:'info', x:'运行输出'},
+  {k:'dim', x:'批次 #B-20261230-01 · 3 条'},
+  {k:'cmd', x:'> flowdeck run --set 发版必跑 --branches master,release/1.8 --vars envname=prod --dry-run'},
+  {k:'out', x:'[dry-run] order-api-prod     master      envname=prod   → 待触发'},
+  {k:'out', x:'[dry-run] gateway-core-prod  master      envname=prod   → 待触发'},
+  {k:'out', x:'[dry-run] pay-gateway-prod   master      envname=prod   → 待触发'},
+  {k:'dim', x:'共 3 个组合，预计 3 次触发请求，并发 3，失败策略：继续'},
+  {k:'cmd', x:'> flowdeck run --set 发版必跑 --branches master,release/1.8 --vars envname=prod --yes'},
+  {k:'ok', x:'[1/3] order-api-prod     已触发 #1241 · 0.42s'},
+  {k:'ok', x:'[2/3] gateway-core-prod  已触发 #1242 · 0.38s'},
+  {k:'ok', x:'[3/3] pay-gateway-prod   已触发 #1243 · 0.40s'},
+  {k:'ok', x:'成功 3 · 失败 0 · 1.2s · 退出码 0'}
+];
+const MENUS = [
+  { label:'文件', items:[
+    {label:'新建模板…'}, {label:'导入配置…'}, {label:'导出配置…'}, {sep:true},
+    {label:'导出报表…'}, {sep:true},
+    {label:'设置…', hint:'Ctrl+Alt+S'}, {label:'允许跳过任务', check:function(){ return state.allowSkip; }, act:'toggle-skip'}, {sep:true},
+    {label:'退出', hint:'Alt+F4'}
+  ]},
+  { label:'编辑', items:[
+    {label:'撤销', hint:'Ctrl+Z'}, {label:'重做', hint:'Ctrl+Shift+Z'}, {sep:true},
+    {label:'剪切', hint:'Ctrl+X'}, {label:'复制', hint:'Ctrl+C'}, {label:'粘贴', hint:'Ctrl+V'}, {label:'全选', hint:'Ctrl+A'}, {sep:true},
+    {label:'查找…', hint:'Ctrl+F', act:'focus-search'},
+    {label:'查找操作…', hint:'Ctrl+Shift+A', act:'open-palette'}
+  ]},
+  { label:'视图', items:[
+    {label:'终端', hint:'Alt+F12', check:function(){ return state.term.visible && state.term.toolTab === 'terminal'; }, act:'toggle-terminal'},
+    {label:'运行输出', hint:'Alt+4', check:function(){ return state.term.visible && state.term.toolTab === 'run'; }, act:'show-run'},
+    {label:'侧边栏', check:function(){ return state.ui.sidebarVisible; }, act:'toggle-sidebar'}, {sep:true},
+    {label:'专注模式', check:function(){ return state.ui.focusMode; }, act:'toggle-focus'},
+    {label:'最大化', check:function(){ return state.term.visible && state.term.maximized; }, act:'toggle-term-max'},
+    {label:'深色', check:function(){ return true; }, disabled:function(){ return true; }}
+  ]},
+  { label:'导航', items:[
+    {label:'流水线', act:'nav', section:'pipelines', nav:'p-all'},
+    {label:'代码仓', act:'nav', section:'repos', nav:'r-all'},
+    {label:'待审批', act:'nav', section:'pipelines', nav:'p-approval'},
+    {label:'智能归组', act:'nav', section:'pipelines', nav:'p-smart'}, {sep:true},
+    {label:'最近使用', hint:'Ctrl+E', act:'nav', section:'pipelines', nav:'p-recent'}
+  ]},
+  { label:'运行', items:[
+    {label:'批量运行所选', hint:'Shift+F10', act:'menu-run-selected', disabled:function(){ return state.selected.size === 0; }},
+    {label:'运行当前流水线', act:'run-first'},
+    {label:'终止所选运行', hint:'Ctrl+F2', act:'menu-stop', disabled:function(){ return !Array.from(state.selected).some(function(id){ var p = pById(id); return p && (p.status === 'running' || p.status === 'waiting'); }); }},
+    {label:'重试失败', act:'menu-retry', disabled:function(){ return !Array.from(state.selected).some(function(id){ var p = pById(id); return p && p.status === 'failed'; }); }}, {sep:true},
+    {label:'调用关系图', act:'toast', msg:'调用关系图'}
+  ]},
+  { label:'工具', items:[
+    {label:'提交总结…', act:'open-check'}, {label:'批量运行…'}, {label:'参数矩阵模板…'},
+    {label:'代码仓与关联…', act:'nav', section:'repos', nav:'r-all'},
+    {label:'调用关系图…'}, {label:'计划任务…'}, {label:'操作记录…'}, {sep:true},
+    {label:'外部工具 / 快捷命令…', act:'toast', msg:'外部工具'}
+  ]},
+  { label:'终端', items:[
+    {label:'新建终端', hint:'Ctrl+Shift+T', act:'term-new'},
+    {label:'在代码仓目录打开', act:'term-new-repo'}, {sep:true},
+    {label:'清空', act:'term-clear'},
+    {label:'关闭标签', act:'term-close-tab'},
+    {label:'切换终端', hint:'Alt+F12', act:'toggle-terminal'}, {sep:true},
+    {label:'Shell：PowerShell', disabled:function(){ return true; }}
+  ]},
+  { label:'窗口', items:[
+    {label:'最小化到托盘', act:'toast', msg:'已最小化到托盘'},
+    {label:'窗口置顶', check:function(){ return false; }, act:'toast', msg:'窗口置顶'}, {sep:true},
+    {label:'恢复默认布局', act:'reset-layout'},
+    {label:'关闭窗口', hint:'Alt+F4', act:'toast', msg:'关闭窗口'}
+  ]},
+  { label:'帮助', items:[
+    {label:'快捷键参考', act:'shortcuts'},
+    {label:'检查更新…', act:'open-update'},
+    {label:'导出诊断包…'}, {label:'打开日志目录…'}, {sep:true},
+    {label:'关于 FlowDeck'}
+  ]}
+];
+
+/* ---------- 工具 ---------- */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function toast(msg, ok){
+  const t = {id: Math.random().toString(36).slice(2), msg, ok: !!ok};
+  toastList.push(t);
+  renderToasts();
+  setTimeout(() => { const i = toastList.findIndex(x => x.id === t.id); if (i >= 0) { toastList.splice(i, 1); renderToasts(); } }, 2800);
+}
+function renderToasts(){
+  const wrap = document.getElementById('toast-wrap');
+  if (!wrap) return;
+  wrap.innerHTML = toastList.map(t => '<div class="toast ' + (t.ok ? 'ok' : '') + '">' + esc(t.msg) + '</div>').join('');
+}
+
+/* ---------- 过滤逻辑 ---------- */
+const QUICK_FILTERS = [
+  {key:'running', label:'运行中'}, {key:'waiting', label:'等待中'}, {key:'failed', label:'失败'},
+  {key:'approval', label:'待审批'}, {key:'related', label:'有调用'}, {key:'fav', label:'收藏'}
+];
+function pMatchQuick(p, q){
+  if (!q) return true;
+  if (q === 'running') return p.status === 'running';
+  if (q === 'waiting') return p.status === 'waiting';
+  if (q === 'failed') return p.status === 'failed';
+  if (q === 'approval') return p.approval;
+  if (q === 'related') return downstream(p.id).length > 0 || upstream(p.id).length > 0;
+  if (q === 'fav') return p.fav;
+  return true;
+}
+function pFilterByNav(list, nav){
+  if (nav === 'p-all') return list;
+  if (nav === 'p-mine') return list.filter(p => p.creator === '李工');
+  if (nav === 'p-approval') return list.filter(p => p.approval);
+  if (nav === 'p-fav') return list.filter(p => p.fav);
+  if (nav === 'p-recent') return list.filter(p => p.recent);
+  if (nav.startsWith('p-group:')) { const g = nav.slice(8); return list.filter(p => p.group === g); }
+  if (nav.startsWith('p-tag:')) { const t = nav.slice(6); return list.filter(p => pipelineHasTag(p, t)); }
+  if (nav === 'p-smart') return list;
+  return list;
+}
+function fuzzyRanges(text, token){
+  const s = String(text == null ? '' : text).toLowerCase();
+  const t = token.toLowerCase();
+  const i = s.indexOf(t);
+  if (i >= 0) return [i, i + t.length];
+  let j = 0; const hit = [];
+  for (let k = 0; k < s.length && j < t.length; k++) if (s[k] === t[j]) { hit.push(k); j++; }
+  return j === t.length ? hit : null;
+}
+function compileSearch(raw){
+  const s = raw.trim();
+  if (!s) return {ok:true, empty:true};
+  const slash = s.match(/^\/([\s\S]*)\/([ims]*)$/);
+  const isRegex = state.searchMode === 'regex' || !!slash;
+  if (isRegex) {
+    let pat = slash ? slash[1] : s;
+    let flags = slash ? slash[2] : '';
+    if (pat.length > 200) return {ok:false, error:'正则过长（上限 200 字）'};
+    if (!flags.includes('i') && !pat.includes('(?-i)')) flags += 'i';
+    try { return {ok:true, regex:new RegExp(pat, flags)}; }
+    catch (e) { return {ok:false, error:'正则无效：' + e.message}; }
+  }
+  return {ok:true, tokens:s.split(/\s+/).filter(Boolean)};
+}
+function hlHtml(text, ranges){
+  const s = String(text == null ? '' : text);
+  if (!ranges || !ranges.length) return esc(s);
+  const idx = [];
+  ranges.forEach(function(r){
+    if (typeof r === 'number') idx.push(r);
+    else for (let k = r[0]; k < r[1]; k++) idx.push(k);
+  });
+  const set = Array.from(new Set(idx)).sort(function(a, b){ return a - b; });
+  if (!set.length) return esc(s);
+  let out = '', prev = 0, i = 0;
+  while (i < set.length) {
+    let j = i;
+    while (j + 1 < set.length && set[j + 1] === set[j] + 1) j++;
+    if (set[i] > prev) out += esc(s.slice(prev, set[i]));
+    out += '<mark class="hl">' + esc(s.slice(set[i], set[j] + 1)) + '</mark>';
+    prev = set[j] + 1;
+    i = j + 1;
+  }
+  if (prev < s.length) out += esc(s.slice(prev));
+  return out;
+}
+function applyPipelineSearch(list){
+  const compiled = compileSearch(state.keyword);
+  if (!compiled.ok) {
+    state.searchError = compiled.error;
+    return state.lastMatchIds ? list.filter(function(p){ return state.lastMatchIds.includes(p.id); }) : list;
+  }
+  state.searchError = '';
+  if (compiled.empty) {
+    state.hlRanges = {}; state.lastMatchIds = list.map(function(p){ return p.id; }); state.searchCount = list.length;
+    return list;
+  }
+  const full = state.searchFullText;
+  const hl = {}, rank = {};
+  const hits = [];
+  list.forEach(function(p, order){
+    const nameFields = [p.name];
+    const allFields = [p.name, p.id, p.service, p.group, p.branch, p.trigger, activeTagsOf(p).map(function(x){ return x.tag; }).join(' ')];
+    let ok = true, score = 0;
+    if (compiled.regex) {
+      const target = full ? allFields.join(' ') : nameFields[0];
+      const m = compiled.regex.exec(target);
+      if (!m) ok = false;
+      else { score = 3; if (m.index < p.name.length) hl[p.id] = [[m.index, Math.min(m.index + (m[0] ? m[0].length : 0), p.name.length)]]; }
+    } else {
+      compiled.tokens.forEach(function(tok){
+        let best = null;
+        allFields.forEach(function(f){
+          const r = fuzzyRanges(f, tok);
+          if (!r) return;
+          const s = (r.length === 2 ? 2 : 1) + (f === p.name ? 1 : 0);
+          if (!best || s > best.s) best = {r:r, s:s, nameHit:f === p.name};
+        });
+        if (!best) { ok = false; return; }
+        score += best.s;
+        if (best.nameHit) hl[p.id] = (hl[p.id] || []).concat([best.r]);
+      });
+    }
+    if (ok) { rank[p.id] = score; hits.push({p:p, order:order}); }
+  });
+  hits.sort(function(a, b){ return (rank[b.p.id] - rank[a.p.id]) || (a.order - b.order); });
+  const out = hits.map(function(x){ return x.p; });
+  state.hlRanges = hl;
+  state.lastMatchIds = out.map(function(p){ return p.id; });
+  state.searchCount = out.length;
+  return out;
+}
+function pipelinesForMain(){
+  let list = PIPELINES.slice();
+  if (state.repoDetail) {
+    list = list.filter(p => p.repoId === state.repoDetail);
+  } else {
+    list = pFilterByNav(list, state.nav);
+  }
+  list = list.filter(p => pMatchQuick(p, state.quick));
+  return applyPipelineSearch(list);
+}
+function reposForMain(){
+  let list = REPOS.slice();
+  const nav = state.nav;
+  if (nav === 'r-all') list = list.filter(r => !r.archived);
+  else if (nav === 'r-fav') list = list.filter(r => r.fav);
+  else if (nav === 'r-recent') list = list.filter(r => r.recent);
+  else if (nav === 'r-archived') list = list.filter(r => r.archived);
+  else if (nav === 'r-mine') list = list.filter(r => r.access >= 30 && !r.archived);
+  else if (nav.startsWith('r-group:')) {
+    const gid = Number(nav.slice(8));
+    const ids = state.includeSubgroups ? subtreeIds(gid) : [gid];
+    list = list.filter(r => ids.includes(r.groupId) && !r.archived);
+  } else if (nav.startsWith('r-tag:')) {
+    const t = nav.slice(7);
+    list = list.filter(r => r.tags.includes(t) && !r.archived);
+  }
+  const kw = state.keyword.trim().toLowerCase();
+  if (kw) list = list.filter(r => (r.name + ' ' + repoFullPath(r) + ' ' + r.desc + ' ' + r.tags.join(' ') + ' ' + r.lang).toLowerCase().includes(kw));
+  if (state.sortRepos === 'active') list.sort((a, b) => a.activeTs - b.activeTs);
+  else if (state.sortRepos === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+  else if (state.sortRepos === 'pipelines') list.sort((a, b) => relatedPipelines(b.id).length - relatedPipelines(a.id).length);
+  return list;
+}
+function navTitle(){
+  const n = state.nav;
+  const map = {
+    'p-all':['全部',''],
+    'p-mine':['我的',''],
+    'p-approval':['待审批','人工卡点'],
+    'p-fav':['收藏',''],
+    'p-recent':['最近',''],
+    'p-smart':['智能归组','服务 × 环境'],
+    'r-all':['全部','不含归档'],
+    'r-fav':['收藏',''],
+    'r-recent':['最近',''],
+    'r-mine':['我参与的','开发者及以上'],
+    'r-archived':['已归档','只读']
+  };
+  if (map[n]) return map[n];
+  if (n.startsWith('p-group:')) return ['分组 · ' + n.slice(8), ''];
+  if (n.startsWith('p-tag:')) return ['标签 · ' + n.slice(6), ''];
+  if (n.startsWith('r-group:')) { const g = RG_BY_ID[Number(n.slice(8))]; return ['代码组 · ' + (g ? g.name : ''), g ? 'nimbus/' + g.path : '']; }
+  if (n.startsWith('r-tag:')) return ['标签 · ' + n.slice(7), ''];
+  return ['',''];
+}
+
+/* ---------- 渲染：侧栏 ---------- */
+function pGroupAgg(g){
+  const list = PIPELINES.filter(p => p.group === g);
+  if (list.some(p => p.status === 'failed')) return 'failed';
+  if (list.some(p => p.status === 'running')) return 'running';
+  if (list.some(p => p.status === 'waiting')) return 'waiting';
+  if (list.length && list.every(p => p.status === 'success')) return 'success';
+  return '';
+}
+function renderSidebar(){
+  const sb = document.getElementById('sidebar');
+  const count = fn => PIPELINES.filter(fn).length;
+  const repoCount = fn => REPOS.filter(fn).length;
+  const active = (sec, nav) => state.section === sec && state.nav === nav && !state.repoDetail ? ' active' : '';
+  let h = '';
+  h += '<div class="nav-sec"><div class="nav-sec-title"><span>流水线</span></div>';
+  const pItems = [
+    ['p-all','▦','全部',count(p => true)],
+    ['p-mine','☺','我的',count(p => p.creator === '李工')],
+    ['p-approval','◔','待审批',count(p => p.approval)],
+    ['p-fav','★','收藏',count(p => p.fav)],
+    ['p-recent','◷','最近',count(p => p.recent)]
+  ];
+  pItems.forEach(([k, ico, label, n]) => {
+    h += '<button class="nav-item' + active('pipelines', k) + '" data-action="nav" data-section="pipelines" data-nav="' + k + '"><span class="ni-ico">' + ico + '</span><span class="ni-label">' + label + '</span>' + (k === 'p-approval' && n ? '<span class="ni-badge">' + n + '</span>' : '<span class="ni-count">' + n + '</span>') + '</button>';
+  });
+  h += '<div class="nav-sub"><div style="padding:8px 10px 3px 14px;font-size:11px;color:var(--muted);letter-spacing:.05em;">分组</div>';
+  P_GROUPS.forEach(g => {
+    const n = count(p => p.group === g);
+    const dot = pGroupAgg(g);
+    h += '<button class="nav-item' + active('pipelines','p-group:' + g) + '" data-action="nav" data-section="pipelines" data-nav="p-group:' + esc(g) + '"><span class="sub-dot ' + dot + '"></span><span class="ni-label">' + esc(g) + '</span><span class="ni-count">' + n + '</span></button>';
+  });
+  h += '</div>';
+  h += '<div class="nav-sub"><div style="padding:8px 10px 3px 14px;font-size:11px;color:var(--muted);letter-spacing:.05em;">标签</div>';
+  allTagNames().forEach(t => {
+    const n = count(p => pipelineHasTag(p, t));
+    const cls = t === 'prod' ? ' prodnav' : '';
+    h += '<button class="nav-item' + active('pipelines','p-tag:' + t) + cls + '" data-action="nav" data-section="pipelines" data-nav="p-tag:' + esc(t) + '"><span class="ni-ico">◈</span><span class="ni-label">' + esc(t) + (t === 'prod' ? ' <span class="tagprod-mini">自动</span>' : '') + '</span><span class="ni-count">' + n + '</span></button>';
+  });
+  h += '</div>';
+  h += '<button class="nav-item' + active('pipelines','p-smart') + '" data-action="nav" data-section="pipelines" data-nav="p-smart"><span class="ni-ico">⊞</span><span class="ni-label">智能归组</span><span class="ni-count">' + count(p => p.service) + '</span></button>';
+  h += '</div>';
+
+  h += '<div class="nav-divider"></div>';
+  h += '<div class="nav-sec"><div class="nav-sec-title"><span>代码仓</span></div>';
+  const rItems = [
+    ['r-all','▦','全部',repoCount(r => !r.archived)],
+    ['r-mine','☺','我参与的',repoCount(r => r.access >= 30 && !r.archived)],
+    ['r-fav','★','收藏',repoCount(r => r.fav)],
+    ['r-recent','◷','最近',repoCount(r => r.recent)]
+  ];
+  rItems.forEach(([k, ico, label, n]) => {
+    h += '<button class="nav-item' + active('repos', k) + '" data-action="nav" data-section="repos" data-nav="' + k + '"><span class="ni-ico">' + ico + '</span><span class="ni-label">' + label + '</span><span class="ni-count">' + n + '</span></button>';
+  });
+  h += '<div class="nav-sub"><div style="padding:8px 10px 3px 14px;font-size:11px;color:var(--muted);letter-spacing:.05em;">代码组</div>' + renderGroupTree(0) + '</div>';
+  h += '<div class="nav-sub"><div style="padding:8px 10px 3px 14px;font-size:11px;color:var(--muted);letter-spacing:.05em;">标签</div>';
+  repoTagList().forEach(t => {
+    const n = repoCount(r => r.tags.includes(t) && !r.archived);
+    h += '<button class="nav-item' + active('repos','r-tag:' + t) + '" data-action="nav" data-section="repos" data-nav="r-tag:' + esc(t) + '"><span class="ni-ico">◈</span><span class="ni-label">' + esc(t) + '</span><span class="ni-count">' + n + '</span></button>';
+  });
+  h += '</div>';
+  h += '<button class="nav-item' + active('repos','r-archived') + '" data-action="nav" data-section="repos" data-nav="r-archived"><span class="ni-ico">⌸</span><span class="ni-label">已归档</span><span class="ni-count">' + repoCount(r => r.archived) + '</span></button>';
+  h += '</div>';
+  sb.innerHTML = h;
+}
+function renderGroupTree(parentId){
+  const kids = REPO_GROUPS.filter(g => g.parentId === parentId);
+  if (!kids.length) return '';
+  let h = '';
+  kids.forEach(g => {
+    const hasKids = REPO_GROUPS.some(x => x.parentId === g.id);
+    const open = state.expandedGroups.has(g.id);
+    const nav = 'r-group:' + g.id;
+    const isActive = state.section === 'repos' && state.nav === nav && !state.repoDetail;
+    h += '<div class="tree-node">';
+    h += '<div class="tree-row' + (isActive ? ' active' : '') + '" data-action="nav" data-section="repos" data-nav="' + nav + '">';
+    h += '<button class="tree-toggle' + (hasKids ? (open ? ' open' : '') : ' leaf') + '" data-action="toggle-expand" data-gid="' + g.id + '" title="展开 / 折叠">▸</button>';
+    h += '<span class="tree-label">' + esc(g.name) + '</span><span class="tree-count">' + repoGroupCount(g.id) + '</span></div>';
+    if (hasKids && open) h += '<div class="tree-children">' + renderGroupTree(g.id) + '</div>';
+    h += '</div>';
+  });
+  return h;
+}
+
+/* ---------- 渲染：流水线片段 ---------- */
+function relBadges(p){
+  const out = downstream(p.id).length, inb = upstream(p.id).length, cyc = inCycle(p.id);
+  let s = '';
+  if (out) s += '<button class="rel-badge out" data-action="open-relation" data-id="' + p.id + '" title="下游 ' + out + '">→ ' + out + '</button>';
+  if (inb) s += '<button class="rel-badge in" data-action="open-relation" data-id="' + p.id + '" title="上游 ' + inb + '">← ' + inb + '</button>';
+  if (cyc) s += '<button class="rel-badge cycle" data-action="open-relation" data-id="' + p.id + '" title="循环调用">⟳ 循环调用</button>';
+  return s;
+}
+function statusChip(p){
+  const st = pStatus(p);
+  return '<span class="st ' + p.status + '"><span class="dot"></span>' + st.t + '</span>';
+}
+function repoChipOf(p){
+  if (!p.repoId) return '';
+  const r = REPO_BY_ID[p.repoId];
+  const full = r ? repoFullPath(r) : p.repoId;
+  return '<button class="repo-chip" data-action="open-repo-detail" data-repo="' + p.repoId + '" title="查看关联流水线">⌘ ' + esc(full) + '</button>';
+}
+function paramCell(p){
+  const ps = pUserParams(p);
+  const shown = ps.slice(0, 2).map(x => '<div class="row"><span class="k">' + esc(x.k) + '</span><span class="v">' + esc(x.v) + '</span></div>').join('');
+  const more = ps.length > 2 ? '<div class="more">+' + (ps.length - 2) + ' 个参数</div>' : '';
+  return '<button class="param-cell" data-action="open-params" data-id="' + p.id + '" title="查看参数">' + shown + more + '</button>';
+}
+function pipeTags(p){
+  return activeTagsOf(p).sort(function(a, b){ return (b.tag === 'prod' ? 1 : 0) - (a.tag === 'prod' ? 1 : 0); }).map(function(t){
+    return '<span class="tag ' + (t.tag === 'prod' ? 'tagprod' : 'tagcore') + '" title="' + esc(t.reason || (t.source === 'manual' || t.source === 'both' ? '手动标签' : '自动标签')) + '">' + esc(t.tag) + (t.source === 'both' ? ' · 手动' : '') + '</span>';
+  }).join('');
+}
+function pipelineRow(p){
+  const sel = state.selected.has(p.id) ? ' selected' : '';
+  return '<tr class="' + sel.trim() + '" data-pid="' + p.id + '" data-action="row-toggle" data-id="' + p.id + '">' +
+    '<td class="ck" data-stop="1"><input type="checkbox" data-change="toggle-pipeline" data-id="' + p.id + '" ' + (state.selected.has(p.id) ? 'checked' : '') + ' aria-label="选择 ' + esc(p.name) + '"></td>' +
+    '<td>' + statusChip(p) + '</td>' +
+    '<td><div class="p-title"><button class="p-name" data-action="open-params" data-id="' + p.id + '">' + hlHtml(p.name, state.hlRanges[p.id]) + '</button><span class="tag env ' + p.env + '">' + p.envLabel + '</span>' + pipeTags(p) + relBadges(p) + '</div>' +
+      '<div class="p-sub">' + repoChipOf(p) + '<span>' + esc(p.group) + '</span></div></td>' +
+    '<td>' + paramCell(p) + '</td>' +
+    '<td><div class="run-line"><span class="branch">' + esc(p.branch) + '</span><span>' + esc(p.trigger) + '</span><span>·</span><span>' + esc(p.relTime) + '</span></div>' +
+      '<div class="run-meta">' + esc(p.duration) + ' · ' + esc(p.stage) + '</div></td>' +
+    '<td class="ops"><button class="btn btn-sm btn-primary" data-action="open-batch" data-id="' + p.id + '">运行</button>' +
+      '<button class="btn btn-xs" data-action="open-releases" data-id="' + p.id + '">发版</button>' +
+      '<button class="btn btn-xs" data-action="open-tags" data-id="' + p.id + '">标签</button>' +
+      '<button class="btn btn-sm btn-ghost" data-action="row-ops" data-id="' + p.id + '">⋯</button></td>' +
+    '</tr>';
+}
+function pipelineTable(list, opts){
+  opts = opts || {};
+  if (!list.length) {
+    return '<div class="panel"><div class="empty"><div class="big">∅</div><div>无匹配流水线</div><div style="font-size:12px;">清除筛选后重试</div><button class="btn btn-sm" data-action="clear-filters">清除筛选</button></div></div>';
+  }
+  let h = '<div class="panel"><div class="tbl-wrap"><table class="tbl"><thead><tr>' +
+    '<th class="ck"><input type="checkbox" data-change="toggle-all" ' + (list.length && list.every(p => state.selected.has(p.id)) ? 'checked' : '') + ' aria-label="全选"></th>' +
+    '<th style="width:104px;">状态</th><th>流水线</th><th style="width:190px;">运行参数</th><th style="width:210px;">最近运行</th><th style="width:196px;">操作</th>' +
+    '</tr></thead><tbody>';
+  list.forEach(p => { h += pipelineRow(p); });
+  h += '</tbody></table></div></div>';
+  return h;
+}
+
+/* ---------- 渲染：流水线视图 ---------- */
+function renderPipelineMain(){
+  const [title, sub] = navTitle();
+  const list = pipelinesForMain();
+  let h = '';
+  h += '<div class="page-head"><div><div class="crumb">流水线 / ' + esc(state.nav === 'p-smart' ? '智能归组' : title) + '</div>' +
+    '<h2 class="page-title">' + esc(title) + ' <span class="cnt">' + list.length + ' 条</span></h2>' +
+    '<p class="page-sub">' + esc(sub) + '</p></div>' +
+    '<div class="head-actions"><span class="dim" style="font-size:12px;">已选 <b style="color:var(--accent)">' + state.selected.size + '</b></span>' +
+    '<button class="btn btn-sm btn-ghost" data-action="clear-filters">重置</button></div></div>';
+  if (state.nav === 'p-smart') {
+    h += '<div class="hint-box">按服务聚合，点击环境卡看参数。</div>';
+  }
+  h += renderPipelineToolbar(list);
+  if (state.viewMode === 'cards') h += renderGroupedCards(list);
+  else if (state.viewMode === 'smart') h += renderSmartList(list);
+  else h += pipelineTable(list);
+  return h;
+}
+function renderPipelineToolbar(list){
+  let h = '<div class="toolbar"><span class="tb-label">筛选</span>';
+  QUICK_FILTERS.forEach(q => {
+    const n = list.filter(p => pMatchQuick(p, q.key)).length;
+    h += '<button class="chip' + (state.quick === q.key ? ' on' : '') + '" data-action="quick" data-quick="' + q.key + '">' + q.label + '<span class="n">' + n + '</span></button>';
+  });
+  h += '<div class="tb-right"><div class="seg">' +
+    '<button class="' + (state.viewMode === 'list' ? 'on' : '') + '" data-action="view-mode" data-mode="list">列表</button>' +
+    '<button class="' + (state.viewMode === 'cards' ? 'on' : '') + '" data-action="view-mode" data-mode="cards">分组</button>' +
+    '<button class="' + (state.viewMode === 'smart' ? 'on' : '') + '" data-action="view-mode" data-mode="smart">服务</button>' +
+    '</div></div></div>';
+  return h;
+}
+function renderGroupedCards(list){
+  const groups = [];
+  list.forEach(p => { if (!groups.includes(p.group)) groups.push(p.group); });
+  groups.sort((a, b) => P_GROUPS.indexOf(a) - P_GROUPS.indexOf(b));
+  let h = '<div class="groups-grid">';
+  groups.forEach(g => {
+    const items = list.filter(p => p.group === g);
+    const cnt = st => items.filter(p => p.status === st).length;
+    const agg = [];
+    if (cnt('running')) agg.push(cnt('running') + ' 运行中');
+    if (cnt('waiting')) agg.push(cnt('waiting') + ' 等待');
+    if (cnt('failed')) agg.push(cnt('failed') + ' 失败');
+    if (cnt('success')) agg.push(cnt('success') + ' 成功');
+    if (cnt('canceled')) agg.push(cnt('canceled') + ' 终止');
+    const allSel = items.every(p => state.selected.has(p.id));
+    h += '<div class="gcard"><div class="gc-head">' +
+      '<input type="checkbox" data-change="toggle-group" data-group="' + esc(g) + '" ' + (allSel ? 'checked' : '') + ' aria-label="选择整组">' +
+      '<h3>' + esc(g) + '</h3><span class="cnt" style="font-size:12px;color:var(--muted);">' + items.length + ' 条</span>' +
+      '<div class="gc-agg">' + agg.map(a => '<span>' + a + '</span>').join('<span class="muted">·</span>') + '</div>' +
+      '<div class="gc-actions"><button class="btn btn-sm" data-action="run-group" data-group="' + esc(g) + '">整组运行</button></div></div>';
+    items.forEach(p => {
+      const sel = state.selected.has(p.id) ? ' selected' : '';
+      h += '<div class="gc-row' + sel + '" data-action="row-toggle" data-id="' + p.id + '">' +
+        '<input type="checkbox" data-change="toggle-pipeline" data-id="' + p.id + '" ' + (state.selected.has(p.id) ? 'checked' : '') + ' data-stop="1">' +
+        '<div class="gc-name"><div class="t"><button class="p-name" data-action="open-params" data-id="' + p.id + '">' + esc(p.name) + '</button><span class="tag env ' + p.env + '">' + p.envLabel + '</span>' + relBadges(p) + '</div>' +
+        '<div class="p-sub">' + repoChipOf(p) + '<span>' + esc(p.trigger) + ' · ' + esc(p.relTime) + '</span></div></div>' +
+        '<div class="gc-mid">' + statusChip(p) + '<span class="branch">' + esc(p.branch) + '</span><span>' + esc(p.duration) + '</span></div>' +
+        '<div class="gc-params">' + paramCell(p) + '</div>' +
+        '<button class="btn btn-sm btn-primary" data-action="open-batch" data-id="' + p.id + '">运行</button>' +
+        '</div>';
+    });
+    h += '</div>';
+  });
+  h += '</div>';
+  return h;
+}
+function envOrder(e){ return {prod:0, staging:1, test:2, dev:3}[e] || 9; }
+function renderSmartList(list){
+  const services = [];
+  list.forEach(p => { if (!services.includes(p.service)) services.push(p.service); });
+  if (!services.length) return '<div class="panel"><div class="empty"><div class="big">∅</div><div>无匹配数据</div></div></div>';
+  let h = '<div class="smart-list">';
+  services.forEach(svc => {
+    const items = list.filter(p => p.service === svc).sort((a, b) => envOrder(a.env) - envOrder(b.env));
+    const allSel = items.every(p => state.selected.has(p.id));
+    const anySel = items.some(p => state.selected.has(p.id));
+    const r = REPO_BY_ID[items[0].repoId];
+    const rel = items.map(p => relBadges(p)).join('');
+    h += '<div class="smart-row' + (anySel ? ' selected' : '') + '">' +
+      '<div class="smart-main"><input type="checkbox" data-change="toggle-service" data-service="' + esc(svc) + '" ' + (allSel ? 'checked' : '') + ' aria-label="选择该服务全部流水线">' +
+      '<div><div class="service-name">' + esc(svc) + '</div><div class="p-sub">' + (r ? '<button class="repo-chip" data-action="open-repo-detail" data-repo="' + r.id + '">⌘ ' + esc(repoFullPath(r)) + '</button>' : '') + '<span>' + items.length + ' 条</span></div></div></div>' +
+      '<div class="env-cells">';
+    items.forEach(p => {
+      h += '<button class="env-cell ' + p.status + '" data-action="open-params" data-id="' + p.id + '" title="查看参数 · ' + esc(p.name) + '">' +
+        '<span class="ec-top">' + p.envLabel + '</span>' +
+        '<span class="ec-st"><span class="dot" style="width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;"></span>' + pStatus(p).t + (p.approval ? ' · 人工卡点' : '') + '</span>' +
+        '<span class="ec-br">' + esc(p.branch) + ' · ' + esc(p.relTime) + '</span></button>';
+    });
+    h += '</div><div class="smart-side"><div class="chips">' + rel + '</div><div class="chips">' +
+      '<button class="btn btn-sm" data-action="run-service" data-service="' + esc(svc) + '">矩阵运行</button>' +
+      '<button class="btn btn-sm btn-primary" data-action="open-batch" data-id="' + items[0].id + '">运行</button></div></div></div>';
+  });
+  h += '</div>';
+  return h;
+}
+
+/* ---------- 渲染：代码仓视图 ---------- */
+function renderRepoMain(){
+  if (state.repoDetail) return renderRepoDetail();
+  const [title, sub] = navTitle();
+  const list = reposForMain();
+  const isGroup = state.nav.startsWith('r-group:');
+  let h = '';
+  h += '<div class="page-head"><div><div class="crumb">代码仓 / ' + esc(title) + '</div>' +
+    '<h2 class="page-title">' + esc(title) + ' <span class="cnt">' + list.length + ' 个仓库</span></h2>' +
+    '<p class="page-sub">' + esc(sub) + '</p></div>' +
+    '<div class="head-actions">' +
+    (isGroup ? '<label class="chk" style="margin:0;"><input type="checkbox" data-change="include-subgroups" ' + (state.includeSubgroups ? 'checked' : '') + '> 包含子组</label>' : '') +
+    '</div></div>';
+  h += '<div class="toolbar"><span class="tb-label">排序</span>' +
+    '<select class="inp" data-change="sort-repos">' +
+    '<option value="active"' + (state.sortRepos === 'active' ? ' selected' : '') + '>最近活跃</option>' +
+    '<option value="name"' + (state.sortRepos === 'name' ? ' selected' : '') + '>名称</option>' +
+    '<option value="pipelines"' + (state.sortRepos === 'pipelines' ? ' selected' : '') + '>关联数</option>' +
+    '</select>' +
+    '<span class="tb-label" style="margin-left:6px;">点击仓库查看关联流水线</span>' +
+    '<div class="tb-right"><span class="tb-label">权限</span><span class="access a40" style="cursor:default;">管理员</span><span class="access a30" style="cursor:default;">开发者</span><span class="access a20" style="cursor:default;">浏览者</span></div></div>';
+  if (!list.length) {
+    h += '<div class="panel"><div class="empty"><div class="big">∅</div><div>暂无代码仓</div><div style="font-size:12px;">换分类，或清除筛选</div><button class="btn btn-sm" data-action="clear-filters">清除筛选</button></div></div>';
+    return h;
+  }
+  h += '<div class="repo-list">';
+  list.forEach(r => {
+    const relPipes = relatedPipelines(r.id);
+    const gpath = repoGroupPath(r.groupId);
+    h += '<div class="repo-card" data-action="open-repo-detail" data-repo="' + r.id + '">' +
+      '<div class="rc-main"><div class="rc-title">' +
+      '<button class="rc-name" data-action="open-repo-detail" data-repo="' + r.id + '">' + esc(r.name) + '</button>' +
+      '<span class="vis ' + r.visibility + '">' + (r.visibility === 'private' ? '私有' : '组织内公开') + '</span>' +
+      '<span class="access a' + r.access + '">' + ACCESS_LABEL[r.access] + '</span>' +
+      (r.archived ? '<span class="tag archived-tag">已归档</span>' : '') +
+      (r.fav ? '<span class="tag" style="color:#fcd34d;border-color:rgba(251,191,36,.35);">★ 已收藏</span>' : '') +
+      '</div><div class="rc-path">' + esc(repoFullPath(r)) + '</div>' +
+      '<div class="rc-desc">' + esc(r.desc) + '</div>' +
+      '<div class="rc-tags">' + r.tags.map(t => '<span class="tag tagcore">' + esc(t) + '</span>').join('') + '</div></div>' +
+      '<div class="rc-side">' +
+      '<div class="rc-stat"><small>分支</small><b>' + esc(r.defaultBranch) + '</b></div>' +
+      '<div class="rc-stat"><small>语言</small><b>' + esc(r.lang) + '</b></div>' +
+      '<div class="rc-stat"><small>活跃</small><b>' + esc(r.activeAt) + '</b></div>' +
+      '<div class="rc-stat"><small>关联</small><b class="rel">' + relPipes.length + ' →</b></div>' +
+      '<button class="star-btn ' + (r.fav ? 'on' : '') + '" data-action="toggle-fav-repo" data-repo="' + r.id + '" title="收藏">' + (r.fav ? '★' : '☆') + '</button>' +
+      '</div></div>';
+  });
+  h += '</div>';
+  return h;
+}
+function repoRelTypes(r){
+  const ps = relatedPipelines(r.id);
+  const types = new Set();
+  ps.forEach(p => (p.repoRoles || ['source']).forEach(t => types.add(t)));
+  return types;
+}
+function renderRepoDetail(){
+  const r = REPO_BY_ID[state.repoDetail];
+  if (!r) { state.repoDetail = null; return renderRepoMain(); }
+  const gp = repoGroupPath(r.groupId);
+  const relPipes = pipelinesForMain();
+  let h = '';
+  h += '<div class="crumb"><button data-action="back-to-repos">代码仓</button><span>/</span>' + gp.split(' / ').map(x => '<span>' + esc(x) + '</span>').join('<span>/</span>') + '<span>/</span><span>' + esc(r.name) + '</span></div>';
+  h += '<div class="repo-hero"><div class="rh-top"><div style="flex:1;min-width:280px;"><h2>' + esc(r.name) +
+    '<span class="vis ' + r.visibility + '">' + (r.visibility === 'private' ? '私有' : '组织内公开') + '</span>' +
+    '<span class="access a' + r.access + '">我的权限：' + ACCESS_LABEL[r.access] + '</span>' +
+    (r.archived ? '<span class="tag archived-tag">已归档</span>' : '') + '</h2>' +
+    '<div class="rc-path" style="margin-top:5px;">' + esc(repoFullPath(r)) + '</div>' +
+    '<p class="rh-desc">' + esc(r.desc) + '</p></div>' +
+    '<div class="chips"><button class="btn btn-sm" data-action="back-to-repos">← 返回</button>' +
+    '<button class="btn btn-sm" data-action="toggle-fav-repo" data-repo="' + r.id + '">' + (r.fav ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+    '<button class="btn btn-sm" data-action="refresh">刷新</button>' +
+    '<button class="btn btn-sm" data-action="open-check" data-repo="' + r.id + '">总结</button>' +
+    '<button class="btn btn-sm btn-ghost" data-action="mock-open">云效打开</button></div></div>' +
+    '<div class="rh-meta">' +
+    '<div class="m"><small>代码组</small><span>' + esc(gp) + '</span></div>' +
+    '<div class="m"><small>分支</small><span>' + esc(r.defaultBranch) + '</span></div>' +
+    '<div class="m"><small>语言</small><span>' + esc(r.lang) + ' · ' + Math.round(r.stars * 3.2) + ' MB</span></div>' +
+    '<div class="m"><small>活跃</small><span>' + esc(r.activeAt) + '</span></div>' +
+    '<div class="m"><small>标签</small><span>' + (r.tags.map(t => esc(t)).join('、') || '—') + '</span></div>' +
+    '</div></div>';
+  const relTypes = Array.from(repoRelTypes(r));
+  const roleLabel = {source:'代码源', trigger:'触发源', artifact:'制品依赖'};
+  h += '<div class="section-head"><h3>关联流水线 <span class="cnt" style="font-size:12px;color:var(--text-dim);background:rgba(111,132,166,.14);padding:2px 8px;border-radius:999px;">' + relPipes.length + ' 条</span></h3>' +
+    '<span class="sh-sub">来源：' + (relTypes.length ? relTypes.map(t => '<span class="tag" style="margin-right:4px;">' + roleLabel[t] + '</span>').join('') : '—') + '</span>' +
+    '<div class="tb-right" style="margin-left:auto;"><span class="tb-label">快捷筛选</span>' +
+    QUICK_FILTERS.slice(0, 3).map(q => '<button class="chip' + (state.quick === q.key ? ' on' : '') + '" data-action="quick" data-quick="' + q.key + '">' + q.label + '</button>').join('') +
+    '</div></div>';
+  if (r.id === 'deploy-tools') {
+    h += '<div class="hint-box">未匹配到可访问流水线（另有 N 条无权限未计入）。</div>';
+  }
+  h += pipelineTable(relPipes);
+  return h;
+}
+
+/* ---------- 渲染：选中栏 ---------- */
+function renderSelBar(){
+  const bar = document.getElementById('sel-bar');
+  const ids = Array.from(state.selected);
+  if (!ids.length || state.modal || state.relation) { bar.innerHTML = ''; return; }
+  const pipes = ids.map(pById).filter(Boolean);
+  const waitingCount = pipes.filter(p => p.approval).length;
+  const failedCount = pipes.filter(p => p.status === 'failed').length;
+  const canStop = pipes.some(p => p.status === 'running' || p.status === 'waiting');
+  const canSkip = pipes.some(p => p.status === 'failed' || p.status === 'waiting');
+  const btn = function(a, label, enabled, title){
+    return '<button class="btn btn-sm" data-action="' + a + '"' + (enabled ? '' : ' disabled') + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>';
+  };
+  bar.innerHTML = '<div class="sel-bar"><span>已选 <b>' + pipes.length + '</b></span>' +
+    '<span class="sep"></span>' +
+    btn('sel-run', '运行', true, '') +
+    btn('sel-cancel', '终止', canStop, canStop ? '' : '无可终止实例') +
+    btn('sel-retry', '重试', failedCount > 0, failedCount > 0 ? '' : '无可重试任务') +
+    btn('sel-skip', '跳过', canSkip && state.allowSkip, state.allowSkip ? (canSkip ? '' : '无可跳过任务') : '设置中开启「允许跳过任务」') +
+    btn('sel-gate', '通过', waitingCount > 0, waitingCount > 0 ? '' : '无待审批') +
+    btn('sel-refuse', '拒绝', waitingCount > 0, waitingCount > 0 ? '' : '无待审批') +
+    btn('sel-export', '导出', true, '') +
+    btn('sel-tag', '打标签', true, '') +
+    '<span class="sep"></span><button class="btn btn-sm btn-ghost" data-action="sel-clear">清除</button></div>';
+}
+const ACTION_META = {
+  stop:   {label:'终止', danger:false},
+  retry:  {label:'重试', danger:false},
+  skip:   {label:'跳过', danger:true, tip:'确认跳过'},
+  pass:   {label:'通过', danger:false},
+  refuse: {label:'拒绝', danger:true, tip:'确认拒绝'}
+};
+function actionItems(am){
+  const a = am.action;
+  return Array.from(state.selected).map(pById).filter(Boolean).filter(function(p){
+    if (a === 'stop') return p.status === 'running' || p.status === 'waiting';
+    if (a === 'retry') return p.status === 'failed';
+    if (a === 'skip') return state.allowSkip && (p.status === 'failed' || p.status === 'waiting');
+    return !!p.approval;
+  });
+}
+function openActionModal(action){
+  if (!state.selected.size) { toast('请先选择流水线'); return; }
+  state.modal = {type:'action'};
+  state.actionModal = {action:action, confirm:false, comment:''};
+  renderModal(); renderSelBar();
+}
+function renderActionModal(){
+  const am = state.actionModal;
+  if (!am) return '';
+  const meta = ACTION_META[am.action];
+  const items = actionItems(am);
+  const rows = items.map(function(p){
+    const stage = p.status === 'failed' ? '构建' : (p.approval ? '审批' : '部署');
+    const job = p.status === 'failed' ? '编译打包' : (p.approval ? '发布审批' : '发布执行');
+    const st = p.status === 'failed' ? '失败' : (p.status === 'running' ? '运行中' : '等待中');
+    return '<tr><td>' + esc(p.name) + '</td><td>' + stage + '</td><td>' + job + '</td><td>' + st + '</td><td>' + esc(p.relTime) + '</td></tr>';
+  }).join('');
+  const canSubmit = items.length > 0 && (!meta.danger || am.confirm);
+  return '<div class="modal-head"><div><h2>' + meta.label + ' ' + items.length + ' 项</h2><div class="m-sub">影响预览 · 仅操作可执行任务</div></div><button class="x-btn" data-action="close-modal">✕</button></div>' +
+    '<div class="modal-body"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>流水线</th><th style="width:90px;">阶段</th><th style="width:120px;">任务</th><th style="width:80px;">状态</th><th style="width:90px;">等待</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    (meta.danger ? '<label class="chk-line"><input type="checkbox" id="act-confirm"' + (am.confirm ? ' checked' : '') + '> ' + meta.tip + '</label>' : '') +
+    '<div class="field" style="margin-top:10px;"><label class="fl">备注</label><input id="act-comment" class="inp" placeholder="可选" value="' + esc(am.comment || '') + '"></div></div>' +
+    '<div class="modal-foot"><div class="mf-left">' + (meta.danger ? '危险操作 · 二次确认' : '按可执行任务提交') + '</div><button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary' + (meta.danger ? ' btn-danger' : '') + '" data-action="act-submit"' + (canSubmit ? '' : ' disabled') + '>' + meta.label + '</button></div>';
+}
+function renderCheckModal(){
+  const ck = state.check;
+  if (!ck) return '';
+  const opts = REPOS.map(function(r){
+    return '<option value="' + r.id + '"' + (ck.repo === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>';
+  }).join('');
+  const r = REPO_BY_ID[ck.repo];
+  const rangeRow = ck.range === 'custom'
+    ? '<div class="field"><label class="fl">日期</label><div style="display:flex;align-items:center;gap:8px;"><input id="ck-since" type="date" class="inp" value="' + esc(ck.since || '2026-12-14') + '"><span>~</span><input id="ck-until" type="date" class="inp" value="' + esc(ck.until || '2026-12-27') + '"></div></div>'
+    : '<div class="hint-box">近 14 天 · 周一对齐 · 排除合并提交</div>';
+  const preview = ck.generated
+    ? '<pre style="white-space:pre-wrap;font:12px/1.6 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;max-height:300px;overflow:auto;color:var(--text-dim);">' + esc(ck.report || '') + '</pre>'
+    : '<div class="hint-box">选择项目与周期后生成功能粒度报告</div>';
+  return '<div class="modal-head"><div><h2>提交总结</h2><div class="m-sub">Git 提交 → 按开发者分组的功能报告</div></div><button class="x-btn" data-action="close-modal">✕</button></div>' +
+    '<div class="modal-body">' +
+      '<div class="field"><label class="fl">项目</label><select id="ck-repo" class="inp" style="width:100%;">' + opts + '</select></div>' +
+      '<div class="field"><label class="fl">周期</label><div style="display:flex;gap:14px;">' +
+        '<label style="display:flex;align-items:center;gap:6px;"><input type="radio" name="ck-range"' + (ck.range === '14d' ? ' checked' : '') + ' data-change="ck-range" value="14d"> 近 14 天</label>' +
+        '<label style="display:flex;align-items:center;gap:6px;"><input type="radio" name="ck-range"' + (ck.range === 'custom' ? ' checked' : '') + ' data-change="ck-range" value="custom"> 自定义</label>' +
+      '</div></div>' + rangeRow + preview +
+    '</div>' +
+    '<div class="modal-foot"><div class="mf-left">' + (r ? esc(r.name) : '') + ' · 输出到 reports/</div>' +
+      '<button class="btn btn-ghost" data-action="ck-dir">打开目录</button>' +
+      '<button class="btn" data-action="ck-copy"' + (ck.generated ? '' : ' disabled') + '>复制</button>' +
+      '<button class="btn" data-action="ck-save"' + (ck.generated ? '' : ' disabled') + '>保存</button>' +
+      '<button class="btn btn-primary" data-action="ck-gen">生成</button></div>';
+}
+
+/* ---------- 模态框：参数弹框 ---------- */
+function renderParamsModal(p){
+  const users = pUserParams(p);
+  const sys = pSysParams(p);
+  const rows = (arr, encAlways) => arr.map(x => '<tr><td class="k">' + esc(x.k) + '</td><td class="d">' + esc(x.desc || '—') + '</td><td class="v' + (x.enc ? ' enc' : '') + '">' + esc(x.enc && !encAlways ? '••••' : x.v) + '</td></tr>').join('');
+  return '<div class="modal-head"><div><h2>' + esc(p.name) + ' ' + statusChip(p) + '</h2>' +
+    '<div class="m-sub"><span class="branch">' + esc(p.branch) + '</span> · ' + esc(p.relTime) + ' · ' + esc(p.trigger) + ' · ' + esc(p.duration) + '</div></div>' +
+    '<button class="x-btn" data-action="close-modal" title="关闭">✕</button></div>' +
+    '<div class="modal-body">' +
+    '<div class="param-section"><h3>用户参数（' + users.length + '）</h3><table class="param-table"><tbody>' + rows(users) + '</tbody></table></div>' +
+    '<div class="param-section"><h3>系统变量（' + sys.length + '）</h3><table class="param-table"><tbody>' + rows(sys) + '</tbody></table></div>' +
+    '<div class="hint-box" style="margin:0;">加密值显示 ••••，复制为 ***。</div>' +
+    '</div>' +
+    '<div class="modal-foot"><div class="mf-left">globalParams</div>' +
+    '<button class="btn btn-sm" data-action="copy-params" data-id="' + p.id + '">复制变量</button>' +
+    '<button class="btn btn-sm btn-primary" data-action="open-batch-from-params" data-id="' + p.id + '">运行</button>' +
+    '<button class="btn btn-sm" data-action="close-modal">关闭</button></div>';
+}
+
+/* ---------- 模态框：批量运行（单流水线参数矩阵 / 多流水线） ---------- */
+function openBatchSingle(id, preset){
+  const p = pById(id);
+  const envs = Array.from(new Set(PIPELINES.filter(x => x.repoId === p.repoId).map(x => x.envVal)));
+  const clusters = Array.from(new Set([p.cluster, 'prod-hz', 'staging-hz', 'test-hz', 'dev-hz']));
+  const b = {
+    mode:'single', id, refs:new Set(['master']), envs:new Set(preset && preset.envs ? preset.envs : [p.envVal]), clusters:new Set([p.cluster]),
+    branchOpts:['master','release/1.8','develop','feature/new-home'], tagOpts:['v1.8.2','v1.8.1'],
+    envOpts:envs, clusterOpts:clusters,
+    comment:'', appendCombo:true, delay:2, stopOnError:true, waitFinish:false,
+    phase:'config', tasks:[], abort:false, running:false
+  };
+  state.modal = {type:'batch'};
+  state.batch = b;
+  renderModal();
+}
+function openBatchMulti(ids){
+  state.modal = {type:'batch'};
+  state.batch = { mode:'multi', ids:ids.slice(), branches:Object.fromEntries(ids.map(id => [id, pById(id).branch || 'master'])), comment:'', appendCombo:true, delay:2, stopOnError:true, waitFinish:false, phase:'config', tasks:[], abort:false, running:false };
+  renderModal();
+}
+function batchDims(b){
+  return [
+    {key:'ref', label:'分支 / Tag', vals:Array.from(b.refs)},
+    {key:'env', label:'环境', vals:Array.from(b.envs)},
+    {key:'cluster', label:'集群', vals:Array.from(b.clusters)}
+  ];
+}
+function batchCombos(b){
+  const dims = batchDims(b);
+  const empty = dims.filter(d => d.vals.length === 0).map(d => d.label);
+  if (empty.length) return {combos:[], empty};
+  let acc = [{}];
+  dims.forEach(d => { const next = []; acc.forEach(base => d.vals.forEach(v => { const o = Object.assign({}, base); o[d.key] = v; next.push(o); })); acc = next; });
+  return {combos:acc, empty:[]};
+}
+function renderBatchModal(){
+  const b = state.batch;
+  if (!b) return '';
+  if (b.mode === 'multi') return renderBatchMulti(b);
+  const p = pById(b.id);
+  const {combos, empty} = batchCombos(b);
+  const tooMany = combos.length > 500, warn = combos.length > 20;
+  const changes = batchDims(b).filter(d => d.vals.length > 1);
+  const cLabel = c => changes.map(d => c[d.key]).join(' · ') || '（默认参数）';
+  let body = '';
+  if (b.phase === 'config') {
+    body += '<div class="field"><label class="fl">代码源 <span class="fk">repo_0</span></label>' +
+      '<div class="chips">' + b.branchOpts.map(v => '<button class="pchip' + (b.refs.has(v) ? ' on' : '') + '" data-action="batch-chip" data-field="refs" data-value="' + esc(v) + '"><span class="kind">分支</span>' + esc(v) + '</button>').join('') +
+      b.tagOpts.map(v => '<button class="pchip' + (b.refs.has(v) ? ' on' : '') + '" data-action="batch-chip" data-field="refs" data-value="' + esc(v) + '"><span class="kind">Tag</span>' + esc(v) + '</button>').join('') +
+      '</div><div style="margin-top:7px;display:flex;gap:6px;align-items:center;"><input id="custom-ref" class="inp" style="width:200px;" placeholder="自定义分支 / Tag"><button class="btn btn-sm" data-action="add-ref">添加</button></div></div>';
+    body += '<div class="field"><label class="fl">环境 <span class="fk">envname</span></label><div class="chips">' +
+      b.envOpts.map(v => '<button class="pchip' + (b.envs.has(v) ? ' on' : '') + '" data-action="batch-chip" data-field="envs" data-value="' + esc(v) + '">' + esc(v) + ' <span class="kind">' + (ENV_LABEL[v] || '') + '</span></button>').join('') + '</div></div>';
+    body += '<div class="field"><label class="fl">集群 <span class="fk">cluster</span></label><div class="chips">' +
+      b.clusterOpts.map(v => '<button class="pchip' + (b.clusters.has(v) ? ' on' : '') + '" data-action="batch-chip" data-field="clusters" data-value="' + esc(v) + '">' + esc(v) + '</button>').join('') + '</div></div>';
+    body += '<div class="field"><label class="fl">密钥 <span class="fk">CODEUP_TOKEN</span></label><input class="inp" type="password" value="secret-token" style="width:260px;" disabled></div>';
+    body += '<div class="field"><label class="fl">运行设置</label><input id="batch-comment" class="inp" style="width:100%;" placeholder="备注" value="' + esc(b.comment) + '">' +
+      '<div style="margin-top:9px;display:flex;gap:6px 0;flex-wrap:wrap;align-items:center;">' +
+      '<label class="chk"><input type="checkbox" data-change="batch-opt" data-opt="appendCombo" ' + (b.appendCombo ? 'checked' : '') + '> 备注附组合</label>' +
+      '<label class="chk"><input type="checkbox" data-change="batch-opt" data-opt="stopOnError" ' + (b.stopOnError ? 'checked' : '') + '> 失败即停</label>' +
+      '<label class="chk"><input type="checkbox" data-change="batch-opt" data-opt="waitFinish" ' + (b.waitFinish ? 'checked' : '') + '> 等待上一条结束</label>' +
+      '</div><div style="margin-top:9px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);"><span>触发间隔</span><input id="batch-delay" class="inp" type="number" min="0" max="600" value="' + b.delay + '" style="width:78px;"><span>秒</span></div></div>';
+    body += '<div class="field"><label class="fl">组合预览 <span class="muted" style="font-weight:400;">' + combos.length + '</span></label>';
+    if (!combos.length) body += '<div class="combo-preview">请先选择 ' + empty.join('、') + '</div>';
+    else {
+      body += '<div class="combo-preview"><ol>' + combos.slice(0, 100).map(c => '<li>' + esc(cLabel(c)) + '</li>').join('') + '</ol>' +
+        (combos.length > 100 ? '<div class="more">…还有 ' + (combos.length - 100) + ' 个</div>' : '') + '</div>';
+    }
+    body += '</div>';
+    return '<div class="modal-head"><div><h2>批量运行 <span class="cnt" style="font-size:12px;font-weight:400;color:var(--text-dim);">参数矩阵</span></h2><div class="m-sub">' + esc(p.name) + ' · <span class="branch">' + esc(p.branch) + '</span></div></div><button class="x-btn" data-action="close-modal"' + (b.running ? ' disabled' : '') + '>✕</button></div>' +
+      '<div class="modal-body">' + body + '</div>' +
+      '<div class="modal-foot"><div class="mf-left"><b style="color:var(--accent);">' + combos.length + '</b> 个组合' +
+      (warn && !tooMany ? '<span class="warn-text">数量较多</span>' : '') +
+      (tooMany ? '<span class="err-text">上限 500，请缩小范围</span>' : '') +
+      (empty.length ? '<span class="warn-text">' + empty.join('、') + ' 未选</span>' : '') +
+      '</div><button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="batch-start"' + (combos.length === 0 || tooMany ? ' disabled' : '') + '>运行 ' + combos.length + '</button></div>';
+  }
+  return renderBatchProgress(b, '批量运行', p.name, true);
+}
+function renderBatchMulti(b){
+  if (b.phase === 'config') {
+    let body = '<div class="field"><label class="fl">流水线 ' + b.ids.length + ' 条</label><div style="display:flex;flex-direction:column;gap:6px;">';
+    b.ids.forEach(id => {
+      const p = pById(id);
+      body += '<div class="task"><span class="st ' + p.status + '"><span class="dot"></span></span><span class="tk-name" style="flex:1;">' + esc(p.name) + '</span><select class="inp" data-change="multi-branch" data-id="' + id + '" style="padding:3px 6px;font-size:12px;"><option>master</option><option>release/1.8</option><option>develop</option></select></div>';
+    });
+    body += '</div></div><div class="field"><label class="fl">备注</label><input id="batch-comment" class="inp" style="width:100%;" placeholder="备注" value="' + esc(b.comment) + '"></div>';
+    body += '<div class="field"><label class="fl">执行设置</label><div style="display:flex;gap:0 6px;flex-wrap:wrap;align-items:center;"><label class="chk"><input type="checkbox" data-change="batch-opt" data-opt="stopOnError" ' + (b.stopOnError ? 'checked' : '') + '> 失败即停</label><label class="chk"><input type="checkbox" data-change="batch-opt" data-opt="appendCombo" ' + (b.appendCombo ? 'checked' : '') + '> 备注附加流水线名</label></div><div style="margin-top:8px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);"><span>触发间隔</span><input id="batch-delay" class="inp" type="number" value="' + b.delay + '" style="width:78px;"><span>秒</span></div></div>';
+    body += '<div class="hint-box" style="margin:0;">含调用关系时提示影响。</div>';
+    return '<div class="modal-head"><div><h2>批量运行 <span class="cnt" style="font-size:12px;font-weight:400;color:var(--text-dim);">多流水线</span></h2><div class="m-sub">' + b.ids.length + ' 条 · 统一分支与备注</div></div><button class="x-btn" data-action="close-modal">✕</button></div>' +
+      '<div class="modal-body">' + body + '</div>' +
+      '<div class="modal-foot"><div class="mf-left">预计 <b style="color:var(--accent);">' + b.ids.length + '</b> 次触发</div><button class="btn" data-action="close-modal">取消</button><button class="btn btn-primary" data-action="batch-start">运行 ' + b.ids.length + '</button></div>';
+  }
+  return renderBatchProgress(b, '批量运行', b.ids.length + ' 条', false);
+}
+function renderBatchProgress(b, title, sub, isSingle){
+  const total = b.tasks.length;
+  const okN = b.tasks.filter(t => t.status === 'success').length;
+  const failN = b.tasks.filter(t => t.status === 'failed').length;
+  const doneN = b.tasks.filter(t => ['success','failed','skipped'].includes(t.status)).length;
+  const icons = {pending:'○', running:'◐', waiting:'◐', success:'✓', failed:'✕', skipped:'—'};
+  const stText = {pending:'等待中', running:'触发中', waiting:'运行中', success:'已触发', failed:'失败', skipped:'已跳过'};
+  let body = '<div class="tasks" id="task-list">';
+  b.tasks.forEach(t => {
+    body += '<div class="task s-' + t.status + '"><span class="tk-ico">' + (icons[t.status] || '○') + '</span><span class="tk-name">' + esc(t.label) + '</span><span class="tk-msg">' + esc(t.msg || stText[t.status]) + '</span></div>';
+  });
+  body += '</div>';
+  let foot = '';
+  if (b.phase === 'running') {
+    foot = '<div class="mf-left"><b>' + doneN + '/' + total + '</b>' + (failN ? '<span class="err-text">失败 ' + failN + '</span>' : '') + '</div><button class="btn btn-danger" data-action="batch-abort">中止</button>';
+  } else {
+    foot = '<div class="mf-left">成功 <b style="color:var(--green);">' + okN + '</b>' + (failN ? ' · <span class="err-text">失败 ' + failN + '</span>' : '') + '<span class="muted" style="font-size:11.5px;">原型</span></div><button class="btn btn-primary" data-action="close-modal">关闭</button>';
+  }
+  return '<div class="modal-head"><div><h2>' + esc(title) + ' <span class="cnt" style="font-size:12px;font-weight:400;color:var(--text-dim);">' + (isSingle ? '参数矩阵' : '多流水线') + '</span></h2><div class="m-sub">' + esc(sub) + '</div></div><button class="x-btn" data-action="close-modal"' + (b.phase === 'running' ? ' disabled' : '') + '>✕</button></div>' +
+    '<div class="modal-body">' + body + '</div><div class="modal-foot">' + foot + '</div>';
+}
+async function simulateBatch(){
+  const b = state.batch;
+  if (!b) return;
+  b.running = true; b.phase = 'running'; b.abort = false;
+  const total = b.tasks.length;
+  for (let i = 0; i < total; i++) {
+    if (b.abort) { for (let j = i; j < total; j++) b.tasks[j].status = 'skipped', b.tasks[j].msg = '已中止'; break; }
+    b.tasks[i].status = 'running'; b.tasks[i].msg = '触发中…'; renderModal();
+    await sleep(420);
+    if (b.abort) { b.tasks[i].status = 'skipped'; b.tasks[i].msg = '已中止'; for (let j = i + 1; j < total; j++) { b.tasks[j].status = 'skipped'; b.tasks[j].msg = '已中止'; } break; }
+    b.tasks[i].status = 'success'; b.tasks[i].instNumber = 1200 + i; b.tasks[i].msg = '已触发 #' + (1200 + i);
+    if (b.waitFinish) { b.tasks[i].status = 'waiting'; b.tasks[i].msg = '#' + (1200 + i) + ' 运行中…'; renderModal(); await sleep(520); b.tasks[i].status = 'success'; b.tasks[i].msg = '#' + (1200 + i) + ' 运行成功'; }
+    renderModal();
+    if (i < total - 1) await sleep(Math.min((b.delay || 0) * 220, 900));
+  }
+  b.phase = 'done'; b.running = false;
+  if (state.batch === b) renderModal();
+  const okN = b.tasks.filter(t => t.status === 'success').length;
+  toast('完成 · 成功 ' + okN + ' 条' + (b.tasks.some(t => t.status !== 'success') ? '，其余已中止' : ''), true);
+}
+function startBatch(){
+  const b = state.batch;
+  if (!b) return;
+  if (b.mode === 'multi') {
+    b.tasks = b.ids.map(id => ({ label: pById(id).name + ' · ' + (b.branches[id] || 'master'), status:'pending', msg:'' }));
+  } else {
+    const p = pById(b.id);
+    const combos = batchCombos(b).combos;
+    const changes = batchDims(b).filter(d => d.vals.length > 1);
+    b.tasks = combos.map(c => {
+      const parts = changes.map(d => c[d.key]);
+      const base = b.comment.trim();
+      const suffix = b.appendCombo ? parts.join(' · ') : '';
+      return { label: parts.join(' · ') || p.branch, comment: [base, suffix].filter(Boolean).join(' ').slice(0, 200), status:'pending', msg:'' };
+    });
+  }
+  simulateBatch();
+}
+
+/* ---------- 渲染：调用关系抽屉 ---------- */
+function renderRelationDrawer(){
+  const root = document.getElementById('drawer-root');
+  if (!state.relation) { root.innerHTML = ''; return; }
+  const p = pById(state.relation);
+  const ups = upstream(p.id), downs = downstream(p.id);
+  const cyc = inCycle(p.id);
+  const node = x => '<button class="rel-node" data-action="relation-jump" data-id="' + x.id + '">' + esc(x.name) + '<small>' + pStatus(x).t + ' · ' + x.envLabel + ' · ' + esc(x.branch) + '</small></button>';
+  let h = '<div class="drawer-wrap"><div class="drawer-scrim" data-action="close-relation"></div><div class="drawer">';
+  h += '<div class="modal-head"><div><h2>调用关系 ' + relBadgesPlain(p) + '</h2><div class="m-sub">' + esc(p.name) + ' · ' + p.envLabel + '</div></div><button class="x-btn" data-action="close-relation">✕</button></div>';
+  h += '<div class="modal-body">';
+  if (cyc) h += '<div class="hint-box" style="border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08);color:#fecaca;">存在循环调用：' + esc(p.name) + '</div>';
+  h += '<div class="rel-flow"><div class="rel-col"><small>上游</small>' + (ups.length ? ups.map(r => node(pById(r.to) === p ? pById(r.from) : pById(r.from))).join('') : '<span class="muted" style="font-size:12px;">无</span>') + '</div>' +
+    '<span class="rel-arrow">→</span>' +
+    '<div class="rel-col"><small>当前</small><button class="rel-node current" data-action="relation-jump" data-id="' + p.id + '">' + esc(p.name) + '<small>' + pStatus(p).t + ' · ' + esc(p.branch) + '</small></button></div>' +
+    '<span class="rel-arrow">→</span>' +
+    '<div class="rel-col"><small>下游</small>' + (downs.length ? downs.map(r => node(pById(r.to))).join('') : '<span class="muted" style="font-size:12px;">无</span>') + '</div></div>';
+  const sec = (title, arr, isUp) => '<div class="rel-list-sec"><h4>' + title + '（' + arr.length + '）</h4>' + (arr.length ? arr.map(r => {
+    const other = pById(isUp ? r.from : r.to);
+    return '<div class="rel-item" data-action="relation-jump" data-id="' + other.id + '"><span class="st ' + other.status + '"><span class="dot"></span></span><div class="ri-main"><div class="ri-name">' + esc(other.name) + '</div><div class="ri-sub">' + other.envLabel + ' · ' + esc(other.branch) + ' · ' + esc(other.relTime) + '</div></div><span class="rel-type ' + r.type + '">' + REL_TYPE[r.type] + '</span></div>';
+  }).join('') : '<div class="muted" style="font-size:12px;padding:4px 0;">暂无</div>') + '</div>';
+  h += sec('上游', ups, true) + sec('下游', downs, false);
+  h += '<div class="hint-box" style="margin:10px 0 0;">来源：触发任务 / 制品源 / 运行记录 / 本地同批</div>';
+  h += '</div></div></div>';
+  root.innerHTML = h;
+}
+function relBadgesPlain(p){
+  const out = downstream(p.id).length, inb = upstream(p.id).length;
+  return (out ? '→ ' + out : '') + (inb ? ' ← ' + inb : '');
+}
+
+
+/* ---------- 本地标签（自定义 + 自动 prod）与发版记录（原型模拟） ---------- */
+function isProdNameMock(s){
+  const re = /(^|[^a-z0-9])(prod|production|prd|online)([^a-z0-9]|$)/i;
+  return re.test(String(s || '')) || /生产|线上/.test(String(s || ''));
+}
+function autoTagsOf(p){
+  const out = [];
+  if (isProdNameMock(p.name)) out.push({tag:'prod', reason:'名称', source:'auto'});
+  const envVal = String(p.envVal || '');
+  if (!out.some(function(x){ return x.tag === 'prod'; }) && isProdNameMock(envVal)) out.push({tag:'prod', reason:'参数 envname=' + envVal, source:'auto'});
+  return out;
+}
+function tagOverride(p){
+  if (!state.tagOverrides[p.id]) state.tagOverrides[p.id] = { manual: (p.tags || []).slice(), suppressed: [] };
+  return state.tagOverrides[p.id];
+}
+function tagsOfPipeline(p){
+  const ov = state.tagOverrides[p.id] || { manual: (p.tags || []).slice(), suppressed: [] };
+  const map = new Map();
+  autoTagsOf(p).forEach(function(a){
+    map.set(a.tag, { tag:a.tag, auto:true, manual:false, suppressed: ov.suppressed.indexOf(a.tag) >= 0, reason:a.reason });
+  });
+  ov.manual.forEach(function(t){
+    const cur = map.get(t);
+    if (cur) { cur.manual = true; }
+    else map.set(t, { tag:t, auto:false, manual:true, suppressed:false, reason:'' });
+  });
+  return Array.from(map.values()).map(function(x){
+    x.source = x.auto && x.manual ? 'both' : (x.auto ? 'auto' : 'manual');
+    x.active = x.manual || !x.suppressed;
+    return x;
+  });
+}
+function activeTagsOf(p){ return tagsOfPipeline(p).filter(function(x){ return x.active; }); }
+function pipelineHasTag(p, tag){ return activeTagsOf(p).some(function(x){ return x.tag === tag; }); }
+function allTagNames(){
+  const set = new Set(['prod']);
+  P_TAGS.forEach(function(t){ set.add(t); });
+  Object.keys(state.tagOverrides || {}).forEach(function(pid){
+    (state.tagOverrides[pid].manual || []).forEach(function(t){ set.add(t); });
+  });
+  const rest = Array.from(set).filter(function(t){ return t !== 'prod'; });
+  return ['prod'].concat(rest);
+}
+function suppressOrRemoveTag(pid, tag){
+  const p = pById(pid); if (!p) return;
+  const ov = tagOverride(p);
+  const isAuto = autoTagsOf(p).some(function(a){ return a.tag === tag; });
+  ov.manual = ov.manual.filter(function(t){ return t !== tag; });
+  if (isAuto && ov.suppressed.indexOf(tag) < 0) ov.suppressed.push(tag);
+}
+function restoreAuto(pid, tag){
+  const p = pById(pid); if (!p) return;
+  const ov = tagOverride(p);
+  ov.suppressed = ov.suppressed.filter(function(t){ return t !== tag; });
+}
+function addManual(pid, tag){
+  const p = pById(pid); if (!p) return;
+  const ov = tagOverride(p);
+  if (ov.manual.indexOf(tag) < 0) ov.manual.push(tag);
+  ov.suppressed = ov.suppressed.filter(function(t){ return t !== tag; });
+}
+function addTagFromInput(){
+  const inp = document.getElementById('tag-input');
+  const v = inp ? inp.value.trim() : '';
+  const m = state.modal;
+  if (!v || !m || m.type !== 'tags') return;
+  addManual(m.id, v);
+  render(); renderModal();
+}
+function renderTagsModal(id){
+  const p = pById(id); if (!p) return '';
+  const tags = tagsOfPipeline(p);
+  const rows = tags.map(function(t){
+    return '<div class="tag-row"><span class="tag ' + (t.tag === 'prod' ? 'tagprod' : 'tagcore') + (t.active ? '' : ' suppressed') + '">' + esc(t.tag) + '</span>' +
+      '<span class="muted">' + (t.source === 'both' ? '自动+手动' : (t.source === 'auto' ? '自动' : '手动')) + (t.reason ? ' · ' + esc(t.reason) : '') + '</span>' +
+      (!t.active ? '<span class="muted">已取消</span>' : '') + '<span class="spacer"></span>' +
+      (t.active ? '<button class="link-btn" data-action="tag-cancel" data-id="' + p.id + '" data-tag="' + esc(t.tag) + '">取消</button>' : '<button class="link-btn" data-action="tag-restore" data-id="' + p.id + '" data-tag="' + esc(t.tag) + '">恢复</button>') + '</div>';
+  }).join('');
+  return '<div class="modal-head"><div><h2>' + esc(p.name) + ' <span class="muted" style="font-size:12px;font-weight:400;">标签</span></h2><div class="m-sub">本地标签，不写回云效</div></div><button class="x-btn" data-action="close-modal">✕</button></div>' +
+    '<div class="modal-body"><div class="tag-list">' + (rows || '<p class="muted">无标签</p>') + '</div>' +
+    '<div class="field" style="margin-top:12px;"><label class="fl">添加标签</label><div class="search"><input id="tag-input" class="inp" placeholder="标签名" style="flex:1;"><button class="btn btn-sm" data-action="tag-add">添加</button></div></div></div>' +
+    '<div class="modal-foot"><div class="mf-left">自动：名称生产命名 / env* 参数 = prod</div><button class="btn btn-primary" data-action="close-modal">关闭</button></div>';
+}
+function formatDateTime(ms){
+  const d = new Date(ms);
+  const pad = function(n){ return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function mockHash(s){ let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function mockSha(n){ let h = n >>> 0; let s = ''; for (let i = 0; i < 10; i++) { h = (h * 1664525 + 1013904223) >>> 0; s += '0123456789abcdef'[h % 16]; } return s; }
+function mockReleases(pid){
+  const p = pById(pid);
+  const seed = mockHash(String(pid)) || 7;
+  const list = [];
+  const days = [1.2, 4, 9, 15, 23, 31];
+  const creators = ['张伟', '李工', '王敏', '赵蕾'];
+  const branch = p.branch || 'master';
+  const versions = [
+    { v: branch, t: /^[vV]?\d+(\.\d+)+/.test(branch) && branch.indexOf('/') < 0 ? 'tag' : 'branch' },
+    { v: 'v1.8.2', t: 'tag' },
+    { v: 'release/1.8', t: 'branch' },
+    { v: 'v1.8.1', t: 'tag' },
+    { v: 'v1.7.0', t: 'tag' },
+    { v: 'master', t: 'branch' }
+  ];
+  const total = 5 + (seed % 3);
+  for (let i = 0; i < total; i++) {
+    const ver = versions[i % versions.length];
+    list.push({
+      runId: 1241 - i * 9 - (seed % 5),
+      version: ver.v, refType: ver.t,
+      commit: mockSha(seed + i * 7919),
+      createdAt: Date.now() - days[i % days.length] * 86400000 - (i * 3600000),
+      creator: creators[i % creators.length]
+    });
+  }
+  return list;
+}
+function renderReleasesModal(id){
+  const p = pById(id); if (!p) return '';
+  const all = state.releaseStore[id] || (state.releaseStore[id] = mockReleases(id));
+  const shown = Math.min(state.releaseShown[id] || 3, all.length);
+  const rows = all.slice(0, shown).map(function(r){
+    return '<tr><td>' + esc(formatDateTime(r.createdAt)) + '</td>' +
+      '<td><span class="branch">' + esc(r.version) + '</span> <span class="tag">' + (r.refType === 'tag' ? 'Tag' : '分支') + '</span></td>' +
+      '<td><button class="link-btn mono" data-action="release-copy" data-sha="' + esc(r.commit) + '" title="复制">' + esc(r.commit.slice(0, 7)) + '</button></td>' +
+      '<td class="muted">#' + r.runId + '</td><td class="muted">' + esc(r.creator) + '</td>' +
+      '<td><button class="btn btn-xs" disabled title="P2 · 发版对比">对比</button></td></tr>';
+  }).join('');
+  return '<div class="modal-head"><div><h2>' + esc(p.name) + ' <span class="muted" style="font-size:12px;font-weight:400;">发版记录</span></h2><div class="m-sub">仅成功运行 · 版本与日期</div></div><button class="x-btn" data-action="close-modal">✕</button></div>' +
+    '<div class="modal-body"><table class="rel-tbl"><thead><tr><th>日期</th><th>版本</th><th>提交</th><th>运行</th><th>触发</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="hint-box" style="margin:12px 0 0;" title="P2：比较当前与上次成功发版的代码变更">对比 · P2</div></div>' +
+    '<div class="modal-foot"><div class="mf-left">仅成功 · ' + shown + ' / ' + all.length + ' 条</div>' +
+    (all.length > shown ? '<button class="btn" data-action="release-more" data-id="' + p.id + '">加载更多</button>' : '') +
+    '<button class="btn btn-primary" data-action="close-modal">关闭</button></div>';
+}
+
+/* ---------- 命令面板（Find Action, Ctrl+Shift+A）与快捷键参考 ---------- */
+const PALETTE_RECENT = [];
+let paletteDisplay = [];
+const QUICK_COMMANDS = [
+  { id:'logs', title:'查看最近运行日志', command:'flowdeck runs logs $RUN_ID --follow', lines:[
+    {k:'dim', x:'[task 构建] running on agent-01 ...'},
+    {k:'out', x:'+ go build ./...'},
+    {k:'out', x:'+ docker build -t registry.example.com/nimbus/order-api:1.8.3 .'},
+    {k:'ok', x:'[task 部署] 成功 · 2m41s'},
+    {k:'ok', x:'退出码 0'}
+  ]},
+  { id:'fetch', title:'拉取代码仓分支', command:'git -C $REPO_PATH fetch origin $BRANCH', lines:[
+    {k:'out', x:'From https://codeup.aliyun.com/nimbus/platform/order-api'},
+    {k:'out', x:' * branch            master     -> FETCH_HEAD'},
+    {k:'ok', x:'退出码 0'}
+  ]},
+  { id:'pods', title:'查看 Pod 状态', command:'kubectl -n prod get pods -l app=$PIPELINE_NAME', lines:[
+    {k:'out', x:'NAME                         READY   STATUS    RESTARTS   AGE'},
+    {k:'out', x:'order-api-7c9f8d6b5-x2k4q   1/1     Running   0          3h'},
+    {k:'out', x:'order-api-7c9f8d6b5-p9m7t   1/1     Running   0          3h'},
+    {k:'ok', x:'退出码 0'}
+  ]}
+];
+const SHORTCUT_GROUPS = [
+  { title:'全局', rows:[['命令面板','Ctrl+Shift+A'],['聚焦搜索','Ctrl+F'],['刷新','F5'],['设置','Ctrl+Alt+S']] },
+  { title:'视图与工具窗口', rows:[['侧边栏','Alt+1'],['终端','Alt+F12'],['运行输出','Alt+4'],['新建终端','Ctrl+Shift+T']] },
+  { title:'运行', rows:[['批量运行所选 / 当前','Shift+F10'],['参数矩阵运行','Ctrl+Shift+R'],['终止所选运行','Ctrl+F2']] },
+  { title:'导航', rows:[['最近流水线','Ctrl+E']] },
+  { title:'面板 / 菜单 / 终端内', rows:[['面板：选择 / 执行 / 关闭','↑ ↓ / Enter / Esc'],['菜单：关闭 / 悬停切换','Esc / 悬停'],['终端：执行命令','Enter'],['编辑：撤销 / 复制 / 粘贴 / 全选','Ctrl+Z / Ctrl+C / Ctrl+V / Ctrl+A']] }
+];
+function pipelineContextForQuick(){
+  const first = pipelinesForMain()[0];
+  const id = Array.from(state.selected)[0] || (first && first.id) || 'ord-prod';
+  const p = pById(id) || PIPELINES[0];
+  return { name:p.name, branch:p.branch };
+}
+function runQuickCommand(q){
+  const ctx = pipelineContextForQuick();
+  showRunTool();
+  runOutputLines.push({k:'dim', x:'— ' + q.title + ' · ' + ctx.name + ' · ' + ctx.branch + ' —'});
+  runOutputLines.push({k:'cmd', x:'> ' + q.command.replace('$RUN_ID', '#1241').replace('$PIPELINE_NAME', ctx.name).replace('$BRANCH', ctx.branch)});
+  q.lines.forEach(function(l){ runOutputLines.push(l); });
+  if (runOutputLines.length > 300) runOutputLines = runOutputLines.slice(-300);
+  renderTerminal();
+  toast('已执行 · 见运行窗口', true);
+}
+function paletteCommands(){
+  const out = [];
+  const seen = new Set();
+  const add = function(c){ if (!c || seen.has(c.id)) return; seen.add(c.id); out.push(c); };
+  MENUS.forEach(function(m){
+    m.items.forEach(function(it, idx){
+      if (it.sep) return;
+      if (it.act === 'open-palette') return;
+      if (it.disabled && it.disabled()) return;
+      add({ id:'menu:' + m.label + ':' + idx, cat:m.label, title:it.label,
+        hint:it.hint || (it.check && it.check() ? '✓ 已开启' : ''),
+        keywords:m.label + ' ' + it.label,
+        run:function(){ runMenuAction(it); } });
+    });
+  });
+  [['pipelines','p-all','全部流水线'],['pipelines','p-mine','我的流水线'],['pipelines','p-approval','待审批'],['pipelines','p-fav','收藏'],['pipelines','p-recent','最近使用'],['pipelines','p-smart','智能归组'],['repos','r-all','全部代码仓'],['repos','r-fav','收藏的代码仓'],['repos','r-recent','最近访问'],['repos','r-archived','已归档']].forEach(function(x){
+    add({ id:'nav:' + x[0] + ':' + x[1], cat:'导航', title:x[2], hint:'', keywords:x[2] + ' 流水线 代码仓 导航',
+      run:function(){ switchNav(x[0], x[1]); } });
+  });
+  P_GROUPS.forEach(function(g){
+    add({ id:'nav:group:' + g, cat:'导航', title:'分组 · ' + g, hint:'', keywords:g + ' 分组 流水线 导航',
+      run:function(){ switchNav('pipelines', 'p-group:' + g); } });
+  });
+  PIPELINES.forEach(function(p){
+    const kw = [p.name, p.service, p.envLabel, p.group].concat(p.tags).join(' ') + ' 流水线';
+    add({ id:'pipe:run:' + p.id, cat:'流水线', title:'运行 · ' + p.name, hint:'参数矩阵', keywords:kw + ' 运行 参数矩阵',
+      run:function(){ openBatchSingle(p.id); } });
+    add({ id:'pipe:params:' + p.id, cat:'流水线', title:'参数 · ' + p.name, hint:p.envLabel + ' · ' + p.branch, keywords:kw + ' 参数 变量 最近运行',
+      run:function(){ state.modal = {type:'params', id:p.id}; renderModal(); } });
+  });
+  REPOS.forEach(function(r){
+    if (r.archived) return;
+    add({ id:'repo:' + r.id, cat:'代码仓', title:'打开 · ' + r.name, hint:repoGroupPath(r.groupId),
+      keywords:[r.name, repoFullPath(r), r.desc, r.lang].concat(r.tags).join(' ') + ' 代码仓 代码组',
+      run:function(){ state.section = 'repos'; state.repoDetail = r.id; state.quick = ''; state.keyword = ''; state.selected.clear(); render(); ms().scrollTop = 0; } });
+  });
+  QUICK_COMMANDS.forEach(function(q){
+    add({ id:'cmd:' + q.id, cat:'快捷命令', title:q.title, hint:q.command,
+      keywords:q.title + ' ' + q.command + ' 快捷命令 外部工具 本地命令',
+      run:function(){ runQuickCommand(q); } });
+  });
+  return out;
+}
+function computePaletteDisplay(){
+  const pal = state.palette;
+  if (!pal) return [];
+  const all = paletteCommands();
+  const q = pal.query.trim();
+  if (!q) {
+    const rec = PALETTE_RECENT.map(function(id){ return all.find(function(c){ return c.id === id; }); }).filter(Boolean);
+    const rest = all.filter(function(c){ return PALETTE_RECENT.indexOf(c.id) < 0; });
+    return rec.concat(rest).slice(0, 60);
+  }
+  let list = all;
+  const pre = q.charAt(0);
+  if (pre === '>') list = list.filter(function(c){ return c.id.indexOf('menu:') === 0; });
+  else if (pre === '@') list = list.filter(function(c){ return c.cat === '流水线'; });
+  else if (pre === '#') list = list.filter(function(c){ return c.cat === '代码仓'; });
+  else if (pre === '/') list = list.filter(function(c){ return c.cat === '快捷命令'; });
+  const qq = (pre === '>' || pre === '@' || pre === '#' || pre === '/') ? q.slice(1).trim() : q;
+  if (!qq) return list.slice(0, 60);
+  const tokens = qq.toLowerCase().split(/\s+/).filter(Boolean);
+  return list.filter(function(c){
+    const hay = (c.title + ' ' + c.cat + ' ' + c.hint + ' ' + c.keywords).toLowerCase();
+    return tokens.every(function(t){ return hay.indexOf(t) >= 0; });
+  }).slice(0, 60);
+}
+function highlightText(text, query){
+  let q = (query || '').trim().replace(/^[>@#\/]\s*/, '');
+  if (!q) return esc(text);
+  const token = q.toLowerCase().split(/\s+/).filter(Boolean)[0] || '';
+  const i = token ? text.toLowerCase().indexOf(token) : -1;
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + token.length)) + '</mark>' + esc(text.slice(i + token.length));
+}
+function renderPaletteModal(){
+  const pal = state.palette || {query:'', index:0};
+  return '<div class="pal-head"><span class="pico">⌘</span><input id="palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="搜索命令、流水线、代码仓…（> @ # /）" value="' + esc(pal.query) + '"><span class="esc">Esc 关闭</span></div>' +
+    '<div class="pal-list" id="pal-list"></div>' +
+    '<div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 执行</span><span><kbd>Esc</kbd> 关闭</span><span class="sp">Find Action</span></div>';
+}
+function renderPaletteList(){
+  const el = document.getElementById('pal-list');
+  if (!el || !state.palette) return;
+  const pal = state.palette;
+  paletteDisplay = computePaletteDisplay();
+  if (!paletteDisplay.length) {
+    el.innerHTML = '<div class="pal-empty">无匹配结果<br><span style="font-size:11.5px;">前缀：&gt; 菜单 · @ 流水线 · # 仓库 · / 命令</span></div>';
+    return;
+  }
+  if (pal.index >= paletteDisplay.length) pal.index = paletteDisplay.length - 1;
+  if (pal.index < 0) pal.index = 0;
+  const q = pal.query.trim();
+  let h = '';
+  if (!q) h += '<div class="pal-sec">' + (PALETTE_RECENT.length ? '最近使用' : '全部') + '</div>';
+  else h += '<div class="pal-sec">匹配 ' + paletteDisplay.length + '</div>';
+  paletteDisplay.forEach(function(c, i){
+    h += '<button class="pal-item' + (i === pal.index ? ' active' : '') + '" data-action="palette-run" data-idx="' + i + '"><span class="pal-cat">' + esc(c.cat) + '</span><span class="pal-title">' + highlightText(c.title, q) + '</span>' + (c.hint ? '<span class="pal-hint">' + esc(c.hint) + '</span>' : '') + '</button>';
+  });
+  el.innerHTML = h;
+  const active = el.querySelector('.pal-item.active');
+  if (active && active.scrollIntoView) active.scrollIntoView({block:'nearest'});
+}
+function openPalette(){
+  state.modal = {type:'palette'};
+  state.palette = {query:'', index:0};
+  renderModal();
+}
+function executePaletteIndex(idx){
+  const cmd = paletteDisplay[idx];
+  if (!cmd) return;
+  const pos = PALETTE_RECENT.indexOf(cmd.id);
+  if (pos >= 0) PALETTE_RECENT.splice(pos, 1);
+  PALETTE_RECENT.unshift(cmd.id);
+  if (PALETTE_RECENT.length > 12) PALETTE_RECENT.pop();
+  state.modal = null; state.palette = null; state.batch = null; state.update = null;
+  renderModal();
+  try { cmd.run(); } catch (e) { toast('执行失败：' + (e && e.message ? e.message : e)); }
+}
+function renderShortcutsModal(){
+  let body = '';
+  SHORTCUT_GROUPS.forEach(function(g){
+    body += '<div class="kbd-group">' + esc(g.title) + '</div><table class="kbd-table"><tbody>';
+    g.rows.forEach(function(r){
+      const keys = esc(r[1]).split(' / ').map(function(k){ return '<kbd class="kb">' + k + '</kbd>'; }).join(' ');
+      body += '<tr><td>' + esc(r[0]) + '</td><td>' + keys + '</td></tr>';
+    });
+    body += '</tbody></table>';
+  });
+  return '<div class="modal-head"><div><h2>快捷键参考</h2><div class="m-sub">JetBrains 默认键位</div></div><button class="x-btn" data-action="close-modal">✕</button></div>' +
+    '<div class="modal-body">' + body + '<div class="hint-box" style="margin:12px 0 0;">原型避开浏览器保留键；桌面版额外支持 Ctrl+W / Ctrl+Tab / Ctrl+Shift+C / V。</div></div>' +
+    '<div class="modal-foot"><div class="mf-left">Ctrl+Shift+A 可搜索本页</div><button class="btn btn-primary" data-action="close-modal">关闭</button></div>';
+}
+function runBatchShortcut(){
+  if (state.selected.size) { openBatchMulti(Array.from(state.selected)); return; }
+  const list = pipelinesForMain();
+  if (!list.length) { toast('当前视图没有可运行的流水线'); return; }
+  openBatchSingle(list[0].id);
+}
+function runStopShortcut(){
+  const has = Array.from(state.selected).some(function(id){ const p = pById(id); return p && (p.status === 'running' || p.status === 'waiting'); });
+  if (!has) { toast('无可终止实例'); return; }
+  openActionModal('stop');
+}
+
+/* ---------- 更新弹窗（参考 upgrade.md） ---------- */
+function fmtBytes(n){ return (n / 1024 / 1024).toFixed(1) + ' MB'; }
+function renderUpdateModal(){
+  const u = state.update;
+  if (!u) return '';
+  const downloading = u.phase === 'downloading';
+  const done = u.phase === 'done';
+  let body = '<div class="upd-vers"><span>当前</span><span class="vv">' + esc(UPDATE_INFO.current) + '</span><span>→</span><span>最新</span><span class="vv new">' + esc(UPDATE_INFO.latest) + '</span><span class="tag" style="color:#86efac;border-color:rgba(74,222,128,.35);">可更新</span></div>';
+  body += '<div class="upd-notes"><div style="font-size:11px;color:var(--muted);letter-spacing:.05em;margin-bottom:5px;">更新说明</div><ul>' + UPDATE_INFO.notes.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+  if (downloading || done) {
+    body += '<div class="upd-progress"><div class="pl"><span>' + esc(UPDATE_INFO.assetName) + ' · ' + fmtBytes(UPDATE_INFO.assetSize) + '</span><b>' + u.percent + '%</b></div><div class="bar"><i style="width:' + u.percent + '%;"></i></div></div>';
+  }
+  body += '<div class="hint-box" style="margin:0;">原型 · 下载中不可关闭</div>';
+  let foot = '';
+  if (u.phase === 'info') {
+    foot = '<div class="mf-left">' + esc(UPDATE_INFO.assetName) + ' · ' + fmtBytes(UPDATE_INFO.assetSize) + '</div>' +
+      '<button class="btn" data-action="close-modal">暂不更新</button>' +
+      '<button class="btn btn-ghost" data-action="update-github">GitHub 下载</button>' +
+      '<button class="btn btn-primary" data-action="update-start">立即更新并重启</button>';
+  } else if (downloading) {
+    foot = '<div class="mf-left">下载中 <b>' + u.percent + '%</b></div><button class="btn btn-primary" disabled>下载中</button>';
+  } else {
+    foot = '<div class="mf-left">下载完成，正在安装…</div><button class="btn btn-primary" data-action="close-modal">关闭</button>';
+  }
+  return '<div class="modal-head"><div><h2>新版本 ' + esc(UPDATE_INFO.latest) + '</h2><div class="m-sub">自动更新</div></div><button class="x-btn" data-action="close-modal"' + (downloading ? ' disabled' : '') + '>✕</button></div>' +
+    '<div class="modal-body">' + body + '</div><div class="modal-foot">' + foot + '</div>';
+}
+function startUpdateSim(){
+  const u = state.update;
+  if (!u || u.phase === 'downloading') return;
+  u.phase = 'downloading'; u.percent = 0; renderModal();
+  u.timer = setInterval(function(){
+    if (!state.update || state.update !== u) { clearInterval(u.timer); return; }
+    u.percent = Math.min(100, u.percent + (u.percent < 70 ? 7 : 3));
+    if (u.percent >= 100) {
+      clearInterval(u.timer);
+      u.phase = 'done';
+      renderModal();
+      toast('下载完成，正在安装', true);
+      return;
+    }
+    renderModal();
+  }, 120);
+}
+
+/* ---------- JetBrains 风格菜单栏与菜单动作 ---------- */
+function renderMenuBar(){
+  const el = document.getElementById('menubar');
+  if (!el) return;
+  let h = '';
+  MENUS.forEach(function(m){
+    const open = state.menu === m.label;
+    h += '<div class="menu-root"><button class="menu-title' + (open ? ' open' : '') + '" data-action="menu-toggle" data-menu="' + esc(m.label) + '">' + esc(m.label) + '</button>';
+    if (open) {
+      h += '<div class="menu-drop">';
+      m.items.forEach(function(it, i){
+        if (it.sep) { h += '<div class="menu-sep"></div>'; return; }
+        const checked = it.check ? it.check() : false;
+        const disabled = it.disabled ? it.disabled() : false;
+        h += '<button class="menu-item' + (disabled ? ' disabled' : '') + '" data-action="menu-item" data-menu="' + esc(m.label) + '" data-idx="' + i + '"' + (disabled ? ' disabled' : '') + '><span class="mi-check">' + (checked ? '✓' : '') + '</span><span class="mi-label">' + esc(it.label) + '</span>' + (it.hint ? '<span class="mi-hint">' + esc(it.hint) + '</span>' : '') + '</button>';
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+  });
+  el.innerHTML = h;
+}
+function handleMenuItem(el){
+  const menu = el.getAttribute('data-menu');
+  const idx = Number(el.getAttribute('data-idx'));
+  const m = MENUS.find(function(x){ return x.label === menu; });
+  const it = m && m.items[idx];
+  state.menu = null;
+  renderMenuBar();
+  if (!it || (it.disabled && it.disabled())) return;
+  runMenuAction(it);
+}
+function runMenuAction(it){
+  const act = it.act;
+  if (act === 'nav') { switchNav(it.section, it.nav); return; }
+  if (act === 'toggle-terminal') { toggleTerminalWindow(); return; }
+  if (act === 'show-run') { showRunTool(); return; }
+  if (act === 'toggle-sidebar') { state.ui.sidebarVisible = !state.ui.sidebarVisible; applyLayout(); return; }
+  if (act === 'toggle-focus') {
+    state.ui.focusMode = !state.ui.focusMode;
+    state.ui.sidebarVisible = !state.ui.focusMode;
+    state.term.visible = !state.ui.focusMode;
+    applyLayout(); return;
+  }
+  if (act === 'toggle-term-max') { state.term.visible = true; state.term.maximized = !state.term.maximized; applyLayout(); return; }
+  if (act === 'term-new') { addTerminalTab(); return; }
+  if (act === 'term-new-repo') { addTerminalTab(currentRepoCwd()); return; }
+  if (act === 'term-clear') { clearActiveOutput(); return; }
+  if (act === 'term-close-tab') { closeTerminalTab(state.term.activeId); return; }
+  if (act === 'focus-search') { const g = document.getElementById('gsearch'); if (g) g.focus(); return; }
+  if (act === 'open-palette') { openPalette(); return; }
+  if (act === 'open-update') { state.modal = {type:'update'}; state.update = {phase:'info', percent:0, timer:null}; renderModal(); return; }
+  if (act === 'menu-run-selected') { if (!state.selected.size) { toast('请先在列表中勾选流水线'); return; } openBatchMulti(Array.from(state.selected)); return; }
+  if (act === 'run-first') {
+    const list = pipelinesForMain();
+    if (!list.length) { toast('当前视图没有可运行的流水线'); return; }
+    const target = Array.from(state.selected)[0] || list[0].id;
+    openBatchSingle(target); return;
+  }
+  if (act === 'menu-stop') { openActionModal('stop'); return; }
+  if (act === 'menu-retry') { openActionModal('retry'); return; }
+  if (act === 'reset-layout') {
+    state.ui.sidebarVisible = true; state.ui.focusMode = false;
+    state.term.visible = true; state.term.maximized = false; state.term.toolTab = 'terminal';
+    applyLayout(); toast('已恢复默认布局', true); return;
+  }
+  if (act === 'shortcuts') {
+    state.modal = {type:'shortcuts'};
+    renderModal();
+    return;
+  }
+  if (act === 'open-check') {
+    const repo = state.repoDetail && REPO_BY_ID[state.repoDetail] ? state.repoDetail : (REPOS[0] && REPOS[0].id);
+    state.check = {repo:repo, range:'14d', since:'', until:'', generated:false};
+    state.modal = {type:'check'};
+    renderModal();
+    return;
+  }
+  if (act === 'toast') { toast(it.msg || (it.label + '（原型）')); return; }
+  toast((it.label || '功能') + '（原型）');
+}
+
+/* ---------- 底部工具窗口：终端 / 运行输出 ---------- */
+function activeTermTab(){
+  const tr = state.term;
+  return tr.tabs[tr.activeId] || Object.values(tr.tabs)[0];
+}
+function currentRepoCwd(){
+  let repo = null;
+  if (state.repoDetail && REPO_BY_ID[state.repoDetail]) repo = REPO_BY_ID[state.repoDetail];
+  else {
+    for (const id of Array.from(state.selected)) { const p = pById(id); if (p && p.repoId && REPO_BY_ID[p.repoId]) { repo = REPO_BY_ID[p.repoId]; break; } }
+  }
+  if (!repo) return '~/work/nimbus/platform/order-api';
+  return '~/work/nimbus/' + RG_BY_ID[repo.groupId].path + '/' + repo.name;
+}
+function toggleTerminalWindow(){
+  state.term.visible = !state.term.visible;
+  if (state.term.visible) { state.term.toolTab = 'terminal'; state.ui.focusMode = false; }
+  applyLayout();
+}
+function showRunTool(){
+  state.term.visible = true; state.term.toolTab = 'run'; state.ui.focusMode = false;
+  applyLayout();
+}
+function addTerminalTab(cwd){
+  const tr = state.term;
+  tr.seq++;
+  const id = 't' + tr.seq;
+  tr.tabs[id] = { id:id, title:'PowerShell ' + tr.seq, cwd: cwd || '~/work/nimbus/platform/order-api', lines:[
+    {k:'info', x:'PowerShell · 模拟终端'}
+  ]};
+  tr.activeId = id; tr.visible = true; tr.toolTab = 'terminal'; state.ui.focusMode = false;
+  applyLayout();
+}
+function closeTerminalTab(id){
+  const tr = state.term;
+  const ids = Object.keys(tr.tabs);
+  if (id && !tr.tabs[id]) return;
+  if (ids.length <= 1) { tr.visible = false; applyLayout(); toast('已关闭最后一个终端标签，终端窗口已隐藏'); return; }
+  delete tr.tabs[id];
+  if (tr.activeId === id) tr.activeId = Object.keys(tr.tabs)[Object.keys(tr.tabs).length - 1];
+  renderTerminal();
+}
+function clearActiveOutput(){
+  if (state.term.toolTab === 'terminal') { const tab = activeTermTab(); if (tab) tab.lines = []; }
+  else { runOutputLines = []; }
+  renderTerminal();
+}
+function runTerminalCommand(){
+  const inp = document.getElementById('term-input');
+  if (!inp) return;
+  const tab = activeTermTab();
+  if (!tab) return;
+  const raw = inp.value;
+  tab.lines.push({k:'cmd', x:raw.trim()});
+  const cmd = raw.trim();
+  if (cmd) handleMockCmd(tab, cmd);
+  if (tab.lines.length > 200) tab.lines = tab.lines.slice(-200);
+  renderTerminal();
+}
+function handleMockCmd(tab, cmd){
+  const c = cmd.toLowerCase();
+  const out = function(k, x){ tab.lines.push({k:k, x:x}); };
+  if (c === 'clear' || c === 'cls') { tab.lines = []; return; }
+  if (c === 'pwd') { out('out', tab.cwd); return; }
+  if (c === 'ls' || c === 'dir' || c === 'ls -la') { out('out', 'README.md   Dockerfile   go.mod   go.sum   main.go   config/   deploy/   scripts/'); return; }
+  if (c === 'whoami') { out('out', 'nimbus\李工'); return; }
+  if (c === 'git status') { out('out', "On branch master"); out('out', "Your branch is up to date with 'origin/master'."); out('out', 'nothing to commit, working tree clean'); return; }
+  if (c === 'git branch' || c === 'git branch -a') { out('out', '* master'); out('out', '  release/1.8'); out('out', '  develop'); return; }
+  if (c.indexOf('echo ') === 0) { out('out', cmd.slice(5)); return; }
+  if (c === 'flowdeck --help' || c === 'flowdeck -h' || c === 'flowdeck') {
+    out('dim', 'FlowDeck CLI（模拟）');
+    out('out', '用法: flowdeck <command> [flags]');
+    out('out', '  login / logout / whoami            登录态');
+    out('out', '  pipelines list [--group] [--json]  查询流水线');
+    out('out', '  runs list --pipeline <name>        运行实例');
+    out('out', '  run --set <集合> --branches a,b    批量运行（--dry-run / --yes）');
+    out('out', '  report export --since 7d --format xlsx -o report.xlsx');
+    out('out', '  config / version                  设置 / 版本');
+    return;
+  }
+  if (c === 'flowdeck pipelines list' || c === 'flowdeck pipelines list --json') {
+    out('out', 'NAME                 GROUP        ENV     LAST RUN      BRANCH          RELATIONS');
+    out('out', 'order-api-prod       发版流水线   正式    成功 · 3m12s   master          ← 1 / → 0');
+    out('out', 'order-api-staging    发版流水线   预发    运行中 · 1m02s release/1.8     —');
+    out('out', 'gateway-core-prod    平台服务     正式    成功 · 2m03s   master          → 3');
+    out('out', 'pay-gateway-prod     支付核心     正式    运行中 · 2m18s master          → 1');
+    out('dim', '19 条 · --json 输出 JSON');
+    return;
+  }
+  if (c === 'flowdeck runs list' || c === 'flowdeck runs list --pipeline order-api-prod') {
+    out('out', 'RUN ID   PIPELINE          STATUS    TRIGGER     BRANCH    STARTED');
+    out('out', '#1241    order-api-prod    SUCCESS   manual      master    3 分钟前');
+    out('out', '#1240    order-api-prod    FAILED    code_push   master    1 小时前');
+    out('out', '#1239    order-api-prod    SUCCESS   pipeline    master    2 小时前');
+    return;
+  }
+  if (c.indexOf('flowdeck login') === 0) { out('ok', '已登录 · 李工 · 星云科技'); return; }
+  if (c.indexOf('kubectl') === 0) { out('warn', '未配置 kubeconfig（模拟）'); return; }
+  if (c.indexOf('flowdeck ') === 0) { out('err', '未知命令：' + cmd); out('dim', '支持：flowdeck --help | pipelines list | runs list | login'); return; }
+  out('err', 'command not found: ' + cmd);
+  out('dim', '支持：ls / pwd / git status / git branch / echo / whoami / flowdeck --help / clear');
+}
+function renderTerminal(){
+  const wrap = document.getElementById('terminal-wrap');
+  if (!wrap) return;
+  const tr = state.term;
+  if (!tr.visible) { wrap.innerHTML = ''; return; }
+  const tab = activeTermTab();
+  let h = '<section class="toolwin' + (tr.maximized ? ' max' : '') + '">';
+  h += '<div class="tw-head"><div class="tw-tabs">' +
+    '<button class="tw-tab' + (tr.toolTab === 'terminal' ? ' on' : '') + '" data-action="tw-tab" data-tab="terminal">终端</button>' +
+    '<button class="tw-tab' + (tr.toolTab === 'run' ? ' on' : '') + '" data-action="tw-tab" data-tab="run">运行</button>' +
+    '</div><div class="tw-actions">' +
+    (tr.toolTab === 'terminal'
+      ? '<button class="tw-ibtn" data-action="term-new" title="新建终端 (Ctrl+Shift+T)">＋</button><button class="tw-ibtn" data-action="term-clear" title="清空当前终端">清空</button>'
+      : '<button class="tw-ibtn" data-action="term-clear" title="清空输出">清空</button><button class="tw-ibtn" data-action="toast-hint" title="终止">终止</button>') +
+    '<button class="tw-ibtn" data-action="toggle-term-max" title="最大化 / 还原">' + (tr.maximized ? '⤡' : '⤢') + '</button>' +
+    '<button class="tw-ibtn" data-action="hide-terminal" title="隐藏 (Alt+F12)">✕</button>' +
+    '</div></div>';
+  if (tr.toolTab === 'terminal' && tab) {
+    h += '<div class="term-tabs">';
+    Object.values(tr.tabs).forEach(function(x){
+      h += '<div class="term-tab' + (x.id === tr.activeId ? ' on' : '') + '" data-action="term-switch" data-tab="' + x.id + '"><span class="dot-ico">▍</span>' + esc(x.title) + '<button class="term-x" data-action="term-close-one" data-tab="' + x.id + '" title="关闭标签">✕</button></div>';
+    });
+    h += '<button class="term-add" data-action="term-new" title="新建终端 (Ctrl+Shift+T)">＋</button><span class="term-cwd">' + esc(tab.cwd) + '</span></div>';
+    h += '<div class="term-body" id="term-body">';
+    tab.lines.forEach(function(l){
+      if (l.k === 'cmd') h += '<div class="tline cmd"><span class="tprompt">PS ' + esc(tab.cwd) + '&gt;</span>' + esc(l.x) + '</div>';
+      else h += '<div class="tline ' + l.k + '">' + esc(l.x) + '</div>';
+    });
+    h += '<div class="tline prompt-line"><span class="tprompt">PS ' + esc(tab.cwd) + '&gt;</span><input id="term-input" class="tinput" autocomplete="off" spellcheck="false" placeholder="输入命令，回车执行"></div>';
+    h += '</div>';
+  } else {
+    h += '<div class="term-body runbody" id="term-body">' + runOutputLines.map(function(l){ return '<div class="tline ' + l.k + '">' + esc(l.x) + '</div>'; }).join('') + '</div>';
+  }
+  h += '</section>';
+  wrap.innerHTML = h;
+  const body = document.getElementById('term-body');
+  if (body) body.scrollTop = body.scrollHeight;
+  if (tr.toolTab === 'terminal') { const inp = document.getElementById('term-input'); if (inp) inp.focus(); }
+}
+function applyLayout(){
+  const app = document.getElementById('app');
+  if (!app) return;
+  app.classList.toggle('hide-sidebar', !state.ui.sidebarVisible);
+  app.classList.toggle('has-term', state.term.visible);
+  app.classList.toggle('term-max', state.term.visible && state.term.maximized);
+  renderMenuBar();
+  renderTerminal();
+}
+
+/* ---------- 渲染：模态框 & 总渲染 ---------- */
+function renderModal(){
+  const root = document.getElementById('modal-root');
+  if (!state.modal) { root.innerHTML = ''; return; }
+  let inner = '';
+  if (state.modal.type === 'params') inner = renderParamsModal(pById(state.modal.id));
+  else if (state.modal.type === 'batch') inner = renderBatchModal();
+  else if (state.modal.type === 'update') inner = renderUpdateModal();
+  else if (state.modal.type === 'tags') inner = renderTagsModal(state.modal.id);
+  else if (state.modal.type === 'releases') inner = renderReleasesModal(state.modal.id);
+  else if (state.modal.type === 'palette') inner = renderPaletteModal();
+  else if (state.modal.type === 'shortcuts') inner = renderShortcutsModal();
+  else if (state.modal.type === 'action') inner = renderActionModal();
+  else if (state.modal.type === 'check') inner = renderCheckModal();
+  const isPalette = state.modal.type === 'palette';
+  root.innerHTML = '<div class="overlay' + (isPalette ? ' palette-overlay' : '') + '" data-action="overlay-close"><div class="modal' + (isPalette ? ' palette-modal' : '') + '" data-stop="1">' + inner + '</div></div>';
+  if (isPalette) {
+    renderPaletteList();
+    const pin = document.getElementById('palette-input');
+    if (pin) pin.focus();
+  }
+}
+function render(){
+  const ae = document.activeElement;
+  const aid = ae && ae.id ? ae.id : null;
+  let pos = null;
+  try { if (ae && typeof ae.selectionStart === 'number') pos = ae.selectionStart; } catch (e) {}
+  renderSidebar();
+  renderMain();
+  renderSelBar();
+  renderModal();
+  renderRelationDrawer();
+  if (aid) {
+    const el = document.getElementById(aid);
+    if (el && document.activeElement !== el) {
+      el.focus();
+      try { if (pos != null && typeof el.setSelectionRange === 'function') el.setSelectionRange(pos, pos); } catch (e) {}
+    }
+  }
+}
+function renderSearchBar(sec){
+  const gs = document.getElementById('gsearch');
+  const mode = document.getElementById('gsearch-mode');
+  const clr = document.getElementById('gsearch-clear');
+  const bar = document.getElementById('gsearch-bar');
+  const info = document.getElementById('gsearch-info');
+  const full = document.getElementById('gsearch-full');
+  const fullCb = document.getElementById('search-fulltext');
+  const kw = state.keyword.trim();
+  const regexOn = state.searchMode === 'regex' || /^\/([\s\S]*)\/([ims]*)$/.test(kw);
+  if (gs) {
+    if (gs.value !== state.keyword) gs.value = state.keyword;
+    gs.placeholder = regexOn ? '/pattern/' : '搜索 如 order prod';
+  }
+  if (mode) { mode.classList.toggle('on', regexOn); mode.title = regexOn ? '切回模糊模式' : '切换正则模式'; }
+  if (clr) clr.classList.toggle('show', !!state.keyword);
+  if (bar) bar.classList.toggle('show', !!(kw || state.searchError));
+  if (info) {
+    if (state.searchError) { info.className = 'err'; info.textContent = state.searchError; }
+    else { info.className = ''; info.textContent = sec === 'repos' ? '仓库筛选' : '匹配 ' + state.searchCount + ' 条'; }
+  }
+  if (full) full.style.display = regexOn ? 'flex' : 'none';
+  if (fullCb) fullCb.checked = state.searchFullText;
+}
+function renderMain(){
+  const ms = document.getElementById('main-scroll');
+  const sec = state.repoDetail ? 'repos' : state.section;
+  ms.innerHTML = sec === 'repos' ? renderRepoMain() : renderPipelineMain();
+  renderSearchBar(sec);
+}
+
+/* ---------- 交互 ---------- */
+function clearFilters(){
+  state.keyword = '';
+  state.quick = '';
+  render();
+}
+function toggleSelect(id){
+  if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+}
+function switchNav(section, nav){
+  state.section = section;
+  state.nav = nav;
+  state.repoDetail = null;
+  state.quick = '';
+  state.keyword = '';
+  state.selected.clear();
+  if (section === 'pipelines' && nav === 'p-smart') state.viewMode = 'smart';
+  render();
+  ms().scrollTop = 0;
+}
+function ms(){ return document.getElementById('main-scroll'); }
+
+document.addEventListener('click', function(ev){
+  if (state.menu && !ev.target.closest('#menubar')) { state.menu = null; renderMenuBar(); }
+  if (ev.target.closest('[data-action="toast-hint"]')) { toast('终止命令（原型）'); return; }
+  const stopEl = ev.target.closest('[data-stop]');
+  const t = ev.target.closest('[data-action]');
+  if (!t) return;
+  if (stopEl && stopEl !== t && !stopEl.contains(t)) { /* allow clicks inside stop area */ }
+  const a = t.getAttribute('data-action');
+  if (a === 'search-mode') { state.searchMode = state.searchMode === 'regex' ? 'fuzzy' : 'regex'; render(); return; }
+  if (a === 'search-clear') { state.keyword = ''; state.searchError = ''; state.searchMode = 'fuzzy'; state.searchFullText = false; render(); return; }
+  if (a === 'menu-toggle') { const m = t.getAttribute('data-menu'); state.menu = state.menu === m ? null : m; renderMenuBar(); return; }
+  if (a === 'open-palette') { openPalette(); return; }
+  if (a === 'palette-run') { ev.stopPropagation(); executePaletteIndex(Number(t.getAttribute('data-idx'))); return; }
+  if (a === 'menu-item') { handleMenuItem(t); return; }
+  if (a === 'tw-tab') { state.term.toolTab = t.getAttribute('data-tab'); renderTerminal(); return; }
+  if (a === 'hide-terminal') { state.term.visible = false; applyLayout(); return; }
+  if (a === 'toggle-term-max') { state.term.visible = true; state.term.maximized = !state.term.maximized; applyLayout(); return; }
+  if (a === 'term-new') { addTerminalTab(); return; }
+  if (a === 'term-clear') { clearActiveOutput(); return; }
+  if (a === 'term-switch') { state.term.activeId = t.getAttribute('data-tab'); renderTerminal(); return; }
+  if (a === 'term-close-one') { ev.stopPropagation(); closeTerminalTab(t.getAttribute('data-tab')); return; }
+  if (a === 'row-toggle') {
+    if (ev.target.closest('button, input, select, a')) return;
+    toggleSelect(t.getAttribute('data-id'));
+    render(); return;
+  }
+  if (a === 'nav') { ev.stopPropagation(); switchNav(t.getAttribute('data-section'), t.getAttribute('data-nav')); return; }
+  if (a === 'toggle-expand') {
+    ev.stopPropagation();
+    const gid = Number(t.getAttribute('data-gid'));
+    if (state.expandedGroups.has(gid)) state.expandedGroups.delete(gid); else state.expandedGroups.add(gid);
+    renderSidebar(); return;
+  }
+  if (a === 'quick') {
+    const q = t.getAttribute('data-quick');
+    state.quick = state.quick === q ? '' : q;
+    render(); return;
+  }
+  if (a === 'view-mode') { state.viewMode = t.getAttribute('data-mode'); render(); return; }
+  if (a === 'clear-filters') { clearFilters(); return; }
+  if (a === 'refresh') { toast('已刷新'); render(); return; }
+  if (a === 'mock-open') { toast('在浏览器打开云效（原型）'); return; }
+  if (a === 'toggle-fav-repo') {
+    ev.stopPropagation();
+    const r = REPO_BY_ID[t.getAttribute('data-repo')];
+    if (r) { r.fav = !r.fav; toast(r.fav ? '已收藏 ' + r.name : '已取消收藏 ' + r.name); }
+    render(); return;
+  }
+  if (a === 'open-repo-detail') {
+    ev.stopPropagation();
+    state.section = 'repos';
+    state.repoDetail = t.getAttribute('data-repo');
+    state.quick = ''; state.keyword = '';
+    state.selected.clear();
+    render(); ms().scrollTop = 0; return;
+  }
+  if (a === 'back-to-repos') {
+    state.repoDetail = null;
+    if (!state.nav.startsWith('r-')) state.nav = 'r-all';
+    state.quick = '';
+    render(); ms().scrollTop = 0; return;
+  }
+  if (a === 'open-params') { state.modal = {type:'params', id:t.getAttribute('data-id')}; renderModal(); return; }
+  if (a === 'open-tags') { ev.stopPropagation(); state.modal = {type:'tags', id:t.getAttribute('data-id')}; renderModal(); return; }
+  if (a === 'open-releases') {
+    ev.stopPropagation();
+    const id = t.getAttribute('data-id');
+    state.modal = {type:'releases', id:id};
+    if (!state.releaseShown[id]) state.releaseShown[id] = 3;
+    renderModal(); return;
+  }
+  if (a === 'tag-cancel') { suppressOrRemoveTag(t.getAttribute('data-id'), t.getAttribute('data-tag')); render(); renderModal(); return; }
+  if (a === 'tag-restore') { restoreAuto(t.getAttribute('data-id'), t.getAttribute('data-tag')); render(); renderModal(); return; }
+  if (a === 'tag-add') { addTagFromInput(); return; }
+  if (a === 'sel-tag') {
+    const v = (window.prompt('标签名') || '').trim();
+    if (!v) return;
+    state.selected.forEach(function(id){ addManual(id, v); });
+    toast('已打标 ' + state.selected.size + ' 条'); render(); return;
+  }
+  if (a === 'release-more') { const id = t.getAttribute('data-id'); state.releaseShown[id] = (state.releaseShown[id] || 3) + 3; renderModal(); return; }
+  if (a === 'release-copy') { const v = t.getAttribute('data-sha') || ''; try { if (navigator.clipboard) navigator.clipboard.writeText(v).catch(function(){}); } catch (e) {} toast('已复制 ' + v.slice(0, 7)); return; }
+  if (a === 'open-batch') { ev.stopPropagation(); openBatchSingle(t.getAttribute('data-id')); return; }
+  if (a === 'open-batch-from-params') { const id = t.getAttribute('data-id'); state.modal = null; openBatchSingle(id); return; }
+  if (a === 'open-relation') { ev.stopPropagation(); state.relation = t.getAttribute('data-id'); renderRelationDrawer(); return; }
+  if (a === 'close-relation') { state.relation = null; renderRelationDrawer(); return; }
+  if (a === 'relation-jump') {
+    const id = t.getAttribute('data-id');
+    state.relation = null; renderRelationDrawer();
+    state.selected.clear(); toggleSelect(id);
+    render();
+    toast('已选中 ' + pById(id).name);
+    return;
+  }
+  if (a === 'open-update') { state.modal = {type:'update'}; state.update = {phase:'info', percent:0, timer:null}; renderModal(); return; }
+  if (a === 'update-github') { toast('在浏览器打开 Release 页（原型）'); return; }
+  if (a === 'update-start') { startUpdateSim(); return; }
+  if (a === 'close-modal') {
+    if (state.batch && state.batch.running) return;
+    if (state.update && state.update.phase === 'downloading') return;
+    state.modal = null; state.batch = null; state.update = null; state.palette = null; state.actionModal = null; renderModal(); renderSelBar(); return;
+  }
+  if (a === 'overlay-close') {
+    if (ev.target === t) {
+      if (state.batch && state.batch.running) return;
+      if (state.update && state.update.phase === 'downloading') return;
+      state.modal = null; state.batch = null; state.update = null; state.palette = null; renderModal(); renderSelBar();
+    }
+    return;
+  }
+  if (a === 'copy-params') {
+    const p = pById(t.getAttribute('data-id'));
+    const text = pUserParams(p).concat(pSysParams(p)).map(x => x.k + '=' + (x.enc ? '***' : x.v)).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(function(){});
+    toast('已复制 ' + text.split('\n').length + ' 项', true); return;
+  }
+  if (a === 'batch-chip') {
+    const b = state.batch;
+    const field = t.getAttribute('data-field');
+    const value = t.getAttribute('data-value');
+    b[field].has(value) ? b[field].delete(value) : b[field].add(value);
+    renderModal(); return;
+  }
+  if (a === 'add-ref') {
+    const inp = document.getElementById('custom-ref');
+    const v = (inp && inp.value || '').trim();
+    if (!v) { toast('请输入名称'); return; }
+    const b = state.batch;
+    b.branchOpts.push(v);
+    b.refs.add(v);
+    renderModal();
+    return;
+  }
+  if (a === 'batch-start') { if (state.batch && !state.batch.running) startBatch(); return; }
+  if (a === 'batch-abort') { if (state.batch) { state.batch.abort = true; toast('已中止'); } return; }
+  if (a === 'run-group') {
+    ev.stopPropagation();
+    const g = t.getAttribute('data-group');
+    const list = pipelinesForMain().filter(p => p.group === g).map(p => p.id);
+    state.selected = new Set(list);
+    openBatchMulti(list);
+    render(); return;
+  }
+  if (a === 'run-service') {
+    ev.stopPropagation();
+    const svc = t.getAttribute('data-service');
+    const items = pipelinesForMain().filter(p => p.service === svc);
+    if (!items.length) return;
+    const envs = Array.from(new Set(items.map(p => p.envVal)));
+    openBatchSingle(items[0].id, {envs});
+    return;
+  }
+  if (a === 'row-ops') {
+    ev.stopPropagation();
+    const p = pById(t.getAttribute('data-id'));
+    toast('更多：日志 / 复制链接 / 云效打开（原型）· ' + p.name);
+    return;
+  }
+  if (a === 'open-check') {
+    ev.stopPropagation();
+    const rid = t.getAttribute('data-repo');
+    state.check = {repo:rid || (REPOS[0] && REPOS[0].id), range:'14d', since:'', until:'', generated:false};
+    state.modal = {type:'check'};
+    renderModal(); return;
+  }
+  if (a === 'ck-gen') {
+    const ck = state.check; if (!ck) return;
+    const r = REPO_BY_ID[ck.repo];
+    const since = ck.range === 'custom' ? (ck.since || '2026-12-14') : '2026-12-14';
+    const until = ck.range === 'custom' ? (ck.until || '2026-12-27') : '2026-12-27';
+    ck.report = '# ' + (r ? r.name : 'project') + ' 双周报\n\n**周期**: ' + since + ' ~ ' + until + '\n**生成时间**: 2026-12-27 09:26:02\n\n---\n\n## 黎宇亮 — 权限控制\n\n### 新功能\n- 做了一个 **RSpec 读写与 hidden_roles 解析** 功能\n\n### 修复\n- 修复了 **DataScope 数据过滤** 问题\n\n---\n\n## 崔铭书 — 数据导出\n\n### 新功能\n- 做了一个 **审计日志导出** 功能\n';
+    ck.generated = true; renderModal(); toast('已生成提交总结', true); return;
+  }
+  if (a === 'ck-save') { toast('已保存到 reports/（原型）', true); return; }
+  if (a === 'ck-copy') { toast('已复制报告（原型）', true); return; }
+  if (a === 'ck-dir') { toast('已打开 reports/（原型）'); return; }
+  if (a === 'toggle-skip') { state.allowSkip = !state.allowSkip; renderMenuBar(); renderSelBar(); toast(state.allowSkip ? '已允许跳过任务' : '已禁止跳过任务'); return; }
+  if (a === 'sel-run') { if (state.selected.size) openBatchMulti(Array.from(state.selected)); return; }
+  if (a === 'sel-clear') { state.selected.clear(); render(); return; }
+  if (a === 'sel-cancel') { openActionModal('stop'); return; }
+  if (a === 'sel-retry') { openActionModal('retry'); return; }
+  if (a === 'sel-skip') { openActionModal('skip'); return; }
+  if (a === 'sel-gate') { openActionModal('pass'); return; }
+  if (a === 'sel-refuse') { openActionModal('refuse'); return; }
+  if (a === 'act-submit') {
+    const am = state.actionModal;
+    if (!am) return;
+    const items = actionItems(am);
+    const meta = ACTION_META[am.action];
+    if (!items.length || (meta.danger && !am.confirm)) return;
+    state.modal = null; state.actionModal = null;
+    state.selected.clear();
+    render();
+    toast(meta.label + ' ' + items.length + ' 项 · 成功 ' + items.length, true);
+    return;
+  }
+  if (a === 'sel-export') { toast('已导出（原型）：' + state.selected.size + ' 条'); return; }
+});
+
+document.addEventListener('change', function(ev){
+  if (ev.target.id === 'search-fulltext') { state.searchFullText = ev.target.checked; render(); return; }
+  if (ev.target.id === 'act-confirm') { if (state.actionModal) state.actionModal.confirm = ev.target.checked; renderModal(); return; }
+  if (ev.target.name === 'ck-range') { if (state.check) { state.check.range = ev.target.value; renderModal(); } return; }
+  if (ev.target.id === 'ck-repo') { if (state.check) { state.check.repo = ev.target.value; state.check.generated = false; renderModal(); } return; }
+  if (ev.target.id === 'ck-since') { if (state.check) state.check.since = ev.target.value; return; }
+  if (ev.target.id === 'ck-until') { if (state.check) state.check.until = ev.target.value; return; }
+  const t = ev.target.closest('[data-change]');
+  if (!t) return;
+  const c = t.getAttribute('data-change');
+  if (c === 'toggle-pipeline') {
+    toggleSelect(t.getAttribute('data-id'));
+    render(); return;
+  }
+  if (c === 'toggle-all') {
+    const list = pipelinesForMain();
+    if (t.checked) list.forEach(p => state.selected.add(p.id));
+    else list.forEach(p => state.selected.delete(p.id));
+    render(); return;
+  }
+  if (c === 'toggle-group') {
+    const g = t.getAttribute('data-group');
+    const ids = pipelinesForMain().filter(p => p.group === g).map(p => p.id);
+    ids.forEach(id => { if (t.checked) state.selected.add(id); else state.selected.delete(id); });
+    render(); return;
+  }
+  if (c === 'toggle-service') {
+    const svc = t.getAttribute('data-service');
+    const ids = pipelinesForMain().filter(p => p.service === svc).map(p => p.id);
+    ids.forEach(id => { if (t.checked) state.selected.add(id); else state.selected.delete(id); });
+    render(); return;
+  }
+  if (c === 'include-subgroups') { state.includeSubgroups = t.checked; render(); return; }
+  if (c === 'sort-repos') { state.sortRepos = t.value; render(); return; }
+  if (c === 'batch-opt') {
+    const b = state.batch;
+    if (b) { b[t.getAttribute('data-opt')] = t.checked; }
+    return;
+  }
+  if (c === 'multi-branch') {
+    const b = state.batch;
+    if (b) b.branches[t.getAttribute('data-id')] = t.value;
+    return;
+  }
+});
+document.addEventListener('input', function(ev){
+  if (ev.target.id === 'gsearch') {
+    state.keyword = ev.target.value;
+    renderMain(); renderSidebar();
+    if (state.repoDetail) {} // keep repo detail
+    return;
+  }
+  if (ev.target.id === 'act-comment') { if (state.actionModal) state.actionModal.comment = ev.target.value; return; }
+  if (ev.target.id === 'batch-comment') { if (state.batch) state.batch.comment = ev.target.value; return; }
+  if (ev.target.id === 'batch-delay') { if (state.batch) state.batch.delay = Math.max(0, Number(ev.target.value) || 0); return; }
+  if (ev.target.id === 'palette-input') { if (state.palette) { state.palette.query = ev.target.value; state.palette.index = 0; renderPaletteList(); } return; }
+});
+document.addEventListener('keydown', function(ev){
+  if (state.modal && state.modal.type === 'palette' && state.palette) {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); state.palette.index++; renderPaletteList(); return; }
+    if (ev.key === 'ArrowUp') { ev.preventDefault(); state.palette.index--; renderPaletteList(); return; }
+    if (ev.key === 'Enter') { ev.preventDefault(); executePaletteIndex(state.palette.index); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); state.modal = null; state.palette = null; renderModal(); renderSelBar(); return; }
+    return;
+  }
+  if (ev.target && ev.target.id === 'tag-input' && ev.key === 'Enter') { ev.preventDefault(); addTagFromInput(); return; }
+  if (ev.target && ev.target.id === 'term-input' && ev.key === 'Enter') {
+    ev.preventDefault(); runTerminalCommand(); return;
+  }
+  if (ev.ctrlKey && ev.shiftKey && (ev.key === 'A' || ev.key === 'a')) { ev.preventDefault(); openPalette(); return; }
+  if (ev.key === 'F5') { ev.preventDefault(); toast('已刷新'); render(); return; }
+  if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && (ev.key === 'f' || ev.key === 'F')) { ev.preventDefault(); const gs = document.getElementById('gsearch'); if (gs) gs.focus(); return; }
+  if (ev.altKey && ev.key === '1') { ev.preventDefault(); state.ui.sidebarVisible = !state.ui.sidebarVisible; applyLayout(); return; }
+  if (ev.shiftKey && ev.key === 'F10') { ev.preventDefault(); runBatchShortcut(); return; }
+  if (ev.ctrlKey && ev.key === 'F2') { ev.preventDefault(); runStopShortcut(); return; }
+  if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && (ev.key === 'e' || ev.key === 'E')) { ev.preventDefault(); switchNav('pipelines', 'p-recent'); return; }
+  if (ev.ctrlKey && ev.altKey && (ev.key === 's' || ev.key === 'S')) { ev.preventDefault(); toast('设置（原型）'); return; }
+  if (ev.altKey && ev.key === 'F12') { ev.preventDefault(); toggleTerminalWindow(); return; }
+  if (ev.altKey && ev.key === '4') { ev.preventDefault(); showRunTool(); return; }
+  if (ev.ctrlKey && ev.shiftKey && (ev.key === 'T' || ev.key === 't')) { ev.preventDefault(); addTerminalTab(); return; }
+  if (ev.ctrlKey && ev.shiftKey && (ev.key === 'R' || ev.key === 'r')) { ev.preventDefault(); openBatchSingle(pipelinesForMain()[0] ? (Array.from(state.selected)[0] || pipelinesForMain()[0].id) : 'ord-prod'); return; }
+  if (ev.key === 'Escape') {
+    if (state.menu) { state.menu = null; renderMenuBar(); return; }
+    if (state.batch && state.batch.running) return;
+    if (state.update && state.update.phase === 'downloading') return;
+    if (state.modal) { state.modal = null; state.batch = null; state.update = null; state.palette = null; renderModal(); renderSelBar(); }
+    else if (state.relation) { state.relation = null; renderRelationDrawer(); }
+  }
+});
+document.addEventListener('mouseover', function(ev){
+  if (!state.menu) return;
+  const el = ev.target.closest('#menubar [data-menu]');
+  if (!el) return;
+  if (el.getAttribute('data-action') !== 'menu-toggle') return;
+  const m = el.getAttribute('data-menu');
+  if (m && m !== state.menu) { state.menu = m; renderMenuBar(); }
+});
+
+/* ---------- 启动 ---------- */
+render();
+applyLayout();
+</script>
+</body>
+</html>

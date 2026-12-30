@@ -1,0 +1,147 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test & Frontend
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Go tests
+        run: go test ./...
+      - name: Frontend build
+        working-directory: frontend
+        run: npm ci && npm run build
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-amd64
+            platform: windows/amd64
+            asset: flowdeck-windows-amd64-installer.exe
+            nsis: true
+            pack: windows
+          - os: macos-latest
+            name: macos-universal
+            platform: darwin/universal
+            asset: flowdeck-macos-universal.zip
+            nsis: false
+            pack: macos-zip
+          - os: macos-latest
+            name: macos-arm64
+            platform: darwin/arm64
+            asset: flowdeck-macos-arm64.tar.gz
+            nsis: false
+            pack: macos-tar
+          - os: macos-15-intel
+            name: macos-amd64
+            platform: darwin/amd64
+            asset: flowdeck-macos-amd64.tar.gz
+            nsis: false
+            pack: macos-tar
+          - os: ubuntu-22.04
+            name: linux-amd64
+            platform: linux/amd64
+            asset: flowdeck-linux-amd64.tar.gz
+            nsis: false
+            pack: linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Linux build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev xvfb
+      - name: Install Wails CLI
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Compute version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "value=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=build-$(date -u +%Y%m%d)-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        shell: bash
+        run: |
+          wails build -platform "${{ matrix.platform }}" ${{ matrix.nsis && '-nsis' || '' }} \
+            -ldflags "-X flowdeck/internal/version.Version=${{ steps.ver.outputs.value }}"
+      - name: Package asset
+        shell: bash
+        run: |
+          case "${{ matrix.pack }}" in
+            windows)
+              cp "build/bin/${{ matrix.asset }}" "${{ matrix.asset }}" 2>/dev/null \
+                || cp build/bin/*installer*.exe "${{ matrix.asset }}" ;;
+            macos-zip)
+              ditto -c -k --sequesterRsrc --keepParent build/bin/flowdeck.app "${{ matrix.asset }}" ;;
+            macos-tar)
+              tar -czf "${{ matrix.asset }}" -C build/bin flowdeck.app ;;
+            linux)
+              tar -czf "${{ matrix.asset }}" -C build/bin flowdeck ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    name: Create Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes "FlowDeck ${GITHUB_REF_NAME} 构建产物。未签名 Windows 安装包可能触发 SmartScreen / UAC 提示。"
