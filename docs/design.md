@@ -924,7 +924,7 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | 项 | 规格 |
 |---|---|
 | 触发 | `push` / `pull_request` 到 `main`：CI 校验（不发布）；`push tags v*`：CI + 发布正式 Release；`workflow_dispatch`：手动触发（仅 CI） |
-| 环境 | `actions/setup-go@v5`（`go-version-file: go.mod`）、`actions/setup-node@v4`（Node 22）、缓存 Go module 与 npm；`go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2`；Linux 预装 `libgtk-3-dev / libwebkit2gtk-4.1-dev / libayatana-appindicator3-dev / xvfb` |
+| 环境 | `actions/setup-go@v5`（`go-version-file: go.mod`）、`actions/setup-node@v4`（Node 22）、缓存 Go module 与 npm；`go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2`；Linux 预装 `libgtk-3-dev / libwebkit2gtk-4.0-dev / libwebkit2gtk-4.1-dev / libayatana-appindicator3-dev / xvfb`（Wails v2.10.2 默认链接 `webkit2gtk-4.0`） |
 | CI 步骤 | `npm ci && npm run build` → `go test ./...` → `wails build -platform <os>/<arch>`（各平台冒烟构建；前端先构建，满足 `main.go` 的 `//go:embed all:frontend/dist`） |
 | 版本注入 | `-ldflags "-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>"`；已由 `internal/version` 提供 |
 | 构建矩阵与资产 | 统一 `wails build -platform <os>/<arch>`（无 `-nsis`），上传裸可执行文件：Windows amd64 → `flowdeck-windows-amd64.exe`；macOS universal → `flowdeck-macos-universal`；macOS arm64 / amd64 → `flowdeck-macos-arm64` / `flowdeck-macos-amd64`；Linux amd64 → `flowdeck-linux-amd64`。Unix 资产在 CI 中 `chmod +x` |
@@ -1368,5 +1368,5 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 - **用户确认**：「release要提供各平台可执行文件」→ 在方案 A（双轨）与方案 B（仅可执行文件）中选择「仅可执行文件」。
 - **`.github/workflows/ci.yml`**：移除 `-nsis` 与 zip / tar.gz 打包；构建矩阵每平台直接 `cp` Wails 产物为裸可执行文件并 `chmod +x`（Unix），资产名为 `flowdeck-windows-amd64.exe` / `flowdeck-macos-universal` / `flowdeck-macos-arm64` / `flowdeck-macos-amd64` / `flowdeck-linux-amd64`；Release Notes 改为各平台可执行文件说明（macOS / Linux 首次运行 `chmod +x`、未签名二进制系统安全提示）。
 - **12.6 自动更新同步**：资产命名表与「4）下载与安装」改为统一单文件替换（`.old` 备份 + 重启 + 启动清理），不再调用 NSIS 安装器；G-09 与风险表同步更新。
-- **CI 修复**：v0.1.0 的 CI 实测在 `go test ./...` 阶段失败（`main.go:13:12: pattern all:frontend/dist: no matching files found`，`frontend/dist` 未提交）；将 `test` job 改为先 `npm ci && npm run build` 再 `go test ./...`，同步修订 12.6 CI 步骤表。
+- **CI 修复**：① v0.1.0 的 CI 实测在 `go test ./...` 阶段失败（`main.go:13:12: pattern all:frontend/dist: no matching files found`，`frontend/dist` 未提交）→ `test` job 改为先 `npm ci && npm run build` 再 `go test ./...`；② 首轮新工作流 Linux 构建失败（`Package 'webkit2gtk-4.0' not found`）→ apt 依赖补 `libwebkit2gtk-4.0-dev`（与 4.1 并存）。Windows / macOS universal / arm64 / amd64 裸可执行文件均已通过。
 - **版本影响**：`v0.1.0` 标签已推送但 Release 尚未创建（CI 失败）；新工作流推送后对后续 tag 生效，如需 `v0.1.0` 仅含可执行文件须重跑该 tag 的 workflow。
