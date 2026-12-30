@@ -45,7 +45,7 @@ jobs:
             platform: windows/amd64
             asset: flowdeck-windows-amd64.exe
             bin: build/bin/flowdeck.exe
-          - os: macos-latest
+          - os: macos-15-intel
             name: macos-universal
             platform: darwin/universal
             asset: flowdeck-macos-universal

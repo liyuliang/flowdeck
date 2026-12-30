@@ -926,7 +926,7 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | 环境 | `actions/setup-go@v5`（`go-version-file: go.mod`）、`actions/setup-node@v4`（Node 22）、缓存 Go module 与 npm；`go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2`；Linux 预装 `libgtk-3-dev / libwebkit2gtk-4.0-dev / libwebkit2gtk-4.1-dev / libayatana-appindicator3-dev / xvfb`（Wails v2.10.2 默认链接 `webkit2gtk-4.0`） |
 | CI 步骤 | `npm ci && npm run build` → `go test ./...` → `wails build -platform <os>/<arch>`（各平台冒烟构建；前端先构建，满足 `main.go` 的 `//go:embed all:frontend/dist`） |
 | 版本注入 | `-ldflags "-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>"`；已由 `internal/version` 提供 |
-| 构建矩阵与资产 | 3 项矩阵，统一 `wails build -platform <platform>`（无 `-nsis`），上传裸可执行文件：`windows-latest / windows/amd64` → `flowdeck-windows-amd64.exe`；`macos-latest / darwin/universal` → `flowdeck-macos-universal`（兼容 Apple Silicon 与 Intel）；`ubuntu-22.04 / linux/amd64` → `flowdeck-linux-amd64`。Unix 资产在 CI 中 `chmod +x` |
+| 构建矩阵与资产 | 3 项矩阵，统一 `wails build -platform <platform>`（无 `-nsis`），上传裸可执行文件：`windows-latest / windows/amd64` → `flowdeck-windows-amd64.exe`；`macos-15-intel / darwin/universal` → `flowdeck-macos-universal`（Intel runner 上构建通用二进制，兼容 Apple Silicon 与 Intel，避开 `macos-latest` 队列）；`ubuntu-22.04 / linux/amd64` → `flowdeck-linux-amd64`。Unix 资产在 CI 中 `chmod +x` |
 | 发布 | 仅 tag 触发：等待全平台产物成功后，以 `contents: write` 权限聚合上传裸可执行文件并创建 GitHub Release；不产出 NSIS / zip / tar.gz |
 | 约束 | 只发布构建产物，不在 runner 上执行任意业务脚本；未签名二进制在 Release Notes 注明 macOS / Linux `chmod +x`、macOS universal 兼容双架构与系统安全提示；企业内网可经客户端代理配置直连 GitHub 或手动下载兜底 |
 | 发布流程 | 提交改动 → 按体量递增 SemVer → `git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z` → CI 构建并发布 Release → 清理预发布：`gh release delete <tag> -R liyuliang/flowdeck --cleanup-tag -y` |
@@ -1377,3 +1377,4 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 - **决策**：构建矩阵 5 → 3（Windows amd64、macOS universal、Linux amd64），发布 3 个可执行文件；不再单独构建 macOS arm64 / amd64，移除 `macos-15-intel` runner 使用；Release Notes 补充 universal 双架构说明；12.6 资产表、CI 规格表、更新弹窗说明与原型模拟资产名同步。
 - **影响**：macOS 用户统一下载 `flowdeck-macos-universal`，无需辨别芯片架构；后续 `internal/updater` 在 `darwin` 下唯一匹配该资产，单文件替换与 `.old` 清理不变。
 - **验收标准**：工作流解析为 3 项矩阵 / 3 个资产；v0.1.1 重跑后 Release 资产恰为 `flowdeck-windows-amd64.exe`、`flowdeck-macos-universal`、`flowdeck-linux-amd64`。
+- **补充决策（同日）**：仅减到 1 个 macOS 任务仍卡在 `macos-latest` runner 队列（run 52752485504 中 Windows / Linux 2 分钟内完成，universal 排队 12 分钟以上）；改由 `macos-15-intel` 执行 `darwin/universal` 构建（该 runner 历史每次秒起并完成），仍产出兼容 Apple Silicon 与 Intel 的通用二进制；12.6 CI 规格表已同步。
