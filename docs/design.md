@@ -650,7 +650,7 @@ FlowDeck 是一个运行在运维人员本机的桌面客户端（Go + Wails v2 
 | G-06 | 本地日志与诊断包 | 运行日志滚动文件（脱敏）；一键导出诊断包（版本、配置脱敏、最近错误）便于反馈问题 | P2 |
 | G-07 | 开机自启 / 托盘常驻 | 可选开机自启；关闭主窗口最小化到托盘，继续执行批量任务与计划任务（需要时弹出通知） | P2 |
 | G-08 | 单实例与窗口状态记忆 | 单实例锁；记住窗口大小位置、上次页面 | P1 |
-| G-09 | 自动更新 | 按 `upgrade.md` 规范：启动延迟 2~3s 异步检查 + 手动检查；更新弹窗展示当前/最新版本、更新说明、下载进度；支持「立即更新并重启 / 前往 GitHub 下载 / 暂不更新」；开发构建不提示；Windows 安装包 / macOS / Linux 安装与启动清理，详见 12.6 | P2 |
+| G-09 | 自动更新 | 按 `upgrade.md` 规范：启动延迟 2~3s 异步检查 + 手动检查；更新弹窗展示当前/最新版本、更新说明、下载进度；支持「立即更新并重启 / 前往 GitHub 下载 / 暂不更新」；开发构建不提示；各平台单文件替换与启动清理，详见 12.6 | P2 |
 | G-10 | 配置导入导出 | 收藏、标签、模板、计划任务、设置导出 JSON / 另一台机器导入（不含令牌） | P2 |
 | G-11 | 国际化 | 中英文界面切换（默认中文） | P4 |
 | G-12 | JetBrains 风格菜单栏 | 文件 / 编辑 / 视图 / 导航 / 运行 / 工具 / 终端 / 窗口 / 帮助；带图标、快捷键右对齐、复选（✓）、分隔线、禁用态与禁用原因；支持鼠标悬停切换、方向键导航、Esc 关闭 | P2 |
@@ -884,14 +884,14 @@ flowdeck/
 | `isDev` | bool | 当前是否开发构建 |
 | `canSelfUpdate` | bool | 找到匹配平台的资产，可自动更新 |
 
-- 资产命名约定：
+- 资产命名约定（仅可执行文件，2026-12-30 用户确认）：
 
-| 平台 | 资产文件名 |
-|---|---|
-| Windows amd64 | `flowdeck-windows-amd64-installer.exe` |
-| macOS universal | `flowdeck-macos-universal.zip`（.app 包） |
-| macOS arm64 / amd64 | `flowdeck-macos-arm64.tar.gz` / `flowdeck-macos-amd64.tar.gz` |
-| Linux amd64 | `flowdeck-linux-amd64.tar.gz` |
+| 平台 | 资产文件名 | 构建产物来源 |
+|---|---|---|
+| Windows amd64 | `flowdeck-windows-amd64.exe` | `build/bin/flowdeck.exe` |
+| macOS universal | `flowdeck-macos-universal` | `build/bin/flowdeck.app/Contents/MacOS/flowdeck` |
+| macOS arm64 / amd64 | `flowdeck-macos-arm64` / `flowdeck-macos-amd64` | 同上（对应架构构建） |
+| Linux amd64 | `flowdeck-linux-amd64` | `build/bin/flowdeck` |
 
 **3）更新弹窗 UI（UpdateDialog.vue，必须展示）**
 - 必展示：当前版本号、最新版本号、更新说明（Release Notes）、下载进度（百分比 + 进度条）；
@@ -900,9 +900,7 @@ flowdeck/
 - 原型：`docs/prototype/index.html` 顶部 `v1.2.0 · 有更新` 按钮可点开模拟弹窗（含下载进度模拟）。
 
 **4）下载与安装（平台差异集中在 `updater.DownloadAndApply`）**
-- **Windows 安装包**：下载 `flowdeck-windows-amd64-installer.exe` 到`os.TempDir()`（避免写 Program Files 权限不足）→ `exec.Command("cmd", "/C", "start", "", installerPath).Start()` 触发安装程序（支持 UAC 提权）→ 当前应用立即退出，由 NSIS 安装向导覆盖安装。
-- **macOS .app 包**：下载 `*.zip` 到临时目录 → 解压得到 `{app}.app` → 当前 `.app` 重命名为 `.app.old` → 新 `.app` 移入原位置 → 删除 `.app.old` → `open -n {app}.app` 启动新版本。
-- **macOS / Linux 单文件**：下载 `*.tar.gz` 到程序所在目录 → 解压得到可执行文件 → 当前文件重命名为 `{exe}.old` → 新文件移入原路径 → `chmod 755`（仅 Unix）→ 启动新可执行文件 → 下次启动清理 `.old`。
+- **统一单文件替换**（Windows / macOS / Linux 均发布裸可执行文件）：下载匹配平台的资产到程序所在目录的临时文件 → 当前可执行文件重命名为 `{exe}.old` → 新文件移入原路径 → Unix 下 `chmod 755` → 启动新可执行文件 → 下次启动由 `CleanupOldBinary` 清理 `.old`；Windows 目标目录无写权限时降级下载到 `os.TempDir()` 并提示手动替换。
 - 下载实现要点：缓冲区 32KB；进度回调节流 120ms；下载超时 10 分钟；写入失败时清理临时文件；下载前核对文件名/大小，预留 SHA256 校验扩展位。
 
 **5）启动清理**
@@ -928,19 +926,19 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | 触发 | `push` / `pull_request` 到 `main`：CI 校验（不发布）；`push tags v*`：CI + 发布正式 Release；`workflow_dispatch`：手动触发（仅 CI） |
 | 环境 | `actions/setup-go@v5`（`go-version-file: go.mod`）、`actions/setup-node@v4`（Node 22）、缓存 Go module 与 npm；`go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2`；Linux 预装 `libgtk-3-dev / libwebkit2gtk-4.1-dev / libayatana-appindicator3-dev / xvfb` |
 | CI 步骤 | `go test ./...` → `npm ci && npm run build` → `wails build -platform <os>/<arch>`（各平台冒烟构建） |
-| 版本注入 | `-ldflags "-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>"`；**前提**：先创建 `internal/version/version.go`（当前 P2 未实现） |
-| 构建矩阵与资产 | Windows：`wails build -nsis -platform windows/amd64` → `flowdeck-windows-amd64-installer.exe`；macOS universal：`-platform darwin/universal` → `flowdeck-macos-universal.zip`；macOS arm64 / amd64：`-platform darwin/arm64|amd64` → `flowdeck-macos-arm64.tar.gz` / `flowdeck-macos-amd64.tar.gz`；Linux amd64：`-platform linux/amd64` → `flowdeck-linux-amd64.tar.gz` |
-| 发布 | 仅 tag 触发：等待全平台产物成功后，以 `contents: write` 权限调用 `gh release create` / `softprops/action-gh-release@v2` 聚合上传资产；Windows **仅发 NSIS 安装包**，不发绿色单文件 |
-| 约束 | 只发布构建产物，不在 runner 上执行任意业务脚本；未签名安装包在 Release Notes 注明 SmartScreen / UAC 提示；企业内网可经客户端代理配置直连 GitHub 或手动下载兜底 |
+| 版本注入 | `-ldflags "-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>"`；已由 `internal/version` 提供 |
+| 构建矩阵与资产 | 统一 `wails build -platform <os>/<arch>`（无 `-nsis`），上传裸可执行文件：Windows amd64 → `flowdeck-windows-amd64.exe`；macOS universal → `flowdeck-macos-universal`；macOS arm64 / amd64 → `flowdeck-macos-arm64` / `flowdeck-macos-amd64`；Linux amd64 → `flowdeck-linux-amd64`。Unix 资产在 CI 中 `chmod +x` |
+| 发布 | 仅 tag 触发：等待全平台产物成功后，以 `contents: write` 权限聚合上传裸可执行文件并创建 GitHub Release；不产出 NSIS / zip / tar.gz |
+| 约束 | 只发布构建产物，不在 runner 上执行任意业务脚本；未签名二进制在 Release Notes 注明 macOS / Linux `chmod +x` 与系统安全提示；企业内网可经客户端代理配置直连 GitHub 或手动下载兜底 |
 | 发布流程 | 提交改动 → 按体量递增 SemVer → `git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z` → CI 构建并发布 Release → 清理预发布：`gh release delete <tag> -R liyuliang/flowdeck --cleanup-tag -y` |
 
-**已实现**：`.github/workflows/ci.yml` 单文件（test + build 矩阵 + release）、`internal/version` 版本包与 `GetVersion` 绑定；Windows NSIS 资产名做兜底匹配；macOS amd64 使用 `macos-15-intel` runner；未创建 ProjectCheck 定时总结工作流（用户未要求）。
+**已实现**：`.github/workflows/ci.yml` 单文件（test + build 矩阵 + release）、`internal/version` 版本包与 `GetVersion` 绑定；Release 仅发布各平台裸可执行文件（用户 2026-12-30 确认方案 B）；macOS amd64 使用 `macos-15-intel` runner；未创建 ProjectCheck 定时总结工作流（用户未要求）。
 
 **8）待确定 / 注意点**
-- GitHub 仓库 `owner/repo` 尚未创建，确定后填入 `internal/updater` 常量（或配置项）；
+- GitHub 仓库 `owner/repo` 已确定为 `liyuliang/flowdeck`；`internal/updater` 尚未实现；
 - 企业内网可能无法直连 GitHub API：优先复用代理（A-08），必要时配置镜像 base URL / 手动下载兜底；
-- Windows 未签名安装包可能触发 SmartScreen / UAC 提示，需在发布说明中说明（后续可加签名）；
-- 自动更新只从固定 Release 资产下载，不执行除安装器 / 替换可执行文件之外的任意脚本。
+- Windows / macOS 未签名可执行文件可能触发 SmartScreen / UAC / Gatekeeper 提示，需在发布说明中说明（后续可加签名）；
+- 自动更新只从固定 Release 资产下载，不执行除替换可执行文件之外的任意脚本。
 
 ### 12.7 本地命令与终端（JetBrains 风格菜单栏 + 工具窗口）
 
@@ -1175,7 +1173,7 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | Region 站与中心站接口差异 | 部分功能不可用 | 站点抽象层 + 能力探测；文档注明差异 |
 | 轮询导致后台资源占用 | 笔记本耗电/网络 | 仅前台/可见时轮询；可配置间隔；最小化暂停 |
 | GitHub Release 在企业内网 / 国内网络可能不可达或较慢 | 自动更新检查超时或下载失败 | 复用应用代理配置（A-08）、支持配置 API base URL / 镜像；检查超时 15s、下载超时 10min 并清理失败临时文件；始终保留「前往 GitHub 下载」兜底；检查失败不阻塞启动 |
-| Windows 安装包未签名，SmartScreen / UAC 可能拦截 | 用户升级体验受影响 | 发布说明提示；后续代码签名；更新只从固定 Release 资产下载并校验资产名与大小 |
+| 可执行文件未签名，SmartScreen / UAC / Gatekeeper 可能拦截 | 用户升级体验受影响 | 发布说明提示；后续代码签名；更新只从固定 Release 资产下载并校验资产名与大小 |
 | Windows 终端需 ConPTY（Win10 1809+），不同 shell 行为有差异 | PTY 兼容性 / 输出异常 | 选型验证 ConPTY 封装库；Shell 自动探测 + 失败降级提示；输出编码自动识别（GBK/UTF-8）；进程树回收兜底 taskkill /T |
 | 终端 / 本地命令输出洪泛（如持续刷日志） | WebView 卡顿、内存上涨 | 输出合帧（16~30ms）+ 单帧上限 + 前端环形缓冲（默认 1 万行）+ 可暂停自动滚动 |
 | 本地命令具备用户本机权限，误操作风险高 | 误删文件 / 影响本机环境 | 命令模板首次执行展示完整命令并确认；危险命令模式拦截 + 二次确认；不自动注入云效凭据；写本地审计（命令、cwd、退出码） |
@@ -1360,7 +1358,14 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 ### 22.5 2026-12-30 · GitHub Actions 工作流与版本注入（已实现）
 
 - 用户确认：按推荐创建单文件 `.github/workflows/ci.yml`，并补 `internal/version` 启用版本注入。
-- **`.github/workflows/ci.yml`**：`test`（`go test ./...` + `npm ci && npm run build`）→ `build`（Windows NSIS、macOS universal / arm64 / amd64、Linux amd64 五平台矩阵，安装 Wails v2.10.2，注入 `-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>`，按平台打包资产并上传 artifact）→ `release`（仅 `push tags v*`，`contents: write` 聚合上传并创建 GitHub Release，注明未签名安装包提示）。Windows 资产名做 `build/bin/*installer*.exe` 兜底；macOS amd64 使用 `macos-15-intel` runner。
+- **`.github/workflows/ci.yml`（初版，已被 22.6 替换）**：`test`（`go test ./...` + `npm ci && npm run build`）→ `build`（Windows NSIS、macOS universal / arm64 / amd64、Linux amd64 五平台矩阵，安装 Wails v2.10.2，注入 `-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>`，按平台打包资产并上传 artifact）→ `release`（仅 `push tags v*`，`contents: write` 聚合上传并创建 GitHub Release）。Windows 资产名做 `build/bin/*installer*.exe` 兜底；macOS amd64 使用 `macos-15-intel` runner。
 - **`internal/version`**：`Version="dev"`、`IsDev`、`ParseSemver`、`CompareSemver`、`IsNewer` 及单测（含 SemVer 2.0 预发布比较、正式版 > 预发布、非法版本回退字符串比较）；`main.go` 正式版窗口标题追加版本号；`app.go` 新增 `GetVersion()` 绑定（`wails generate module` 已同步）。
 - **验证**：`go test ./...` 全绿；`go test -ldflags "-X flowdeck/internal/version.Version=v1.2.3" ./internal/version` 通过；`npm run build` 通过；`wails build -ldflags "-X flowdeck/internal/version.Version=v1.2.3"` 成功；`ci.yml` 经 YAML 解析校验（3 个 job、5 个矩阵项）。
-- **未做**：ProjectCheck 定时总结工作流（用户未要求）；未替用户 commit / push；GitHub Actions 远端运行需提交并推送这些文件后触发。
+- **未做**：ProjectCheck 定时总结工作流（用户未要求）；GitHub Actions 远端运行需提交并推送这些文件后触发。
+
+### 22.6 2026-12-30 · Release 仅发布各平台可执行文件（已实现）
+
+- **用户确认**：「release要提供各平台可执行文件」→ 在方案 A（双轨）与方案 B（仅可执行文件）中选择「仅可执行文件」。
+- **`.github/workflows/ci.yml`**：移除 `-nsis` 与 zip / tar.gz 打包；构建矩阵每平台直接 `cp` Wails 产物为裸可执行文件并 `chmod +x`（Unix），资产名为 `flowdeck-windows-amd64.exe` / `flowdeck-macos-universal` / `flowdeck-macos-arm64` / `flowdeck-macos-amd64` / `flowdeck-linux-amd64`；Release Notes 改为各平台可执行文件说明（macOS / Linux 首次运行 `chmod +x`、未签名二进制系统安全提示）。
+- **12.6 自动更新同步**：资产命名表与「4）下载与安装」改为统一单文件替换（`.old` 备份 + 重启 + 启动清理），不再调用 NSIS 安装器；G-09 与风险表同步更新。
+- **版本影响**：已发布的 `v0.1.0` 由初版工作流产出；新工作流推送后对后续 tag 生效，如需 `v0.1.0` 仅含可执行文件须重建该 Release 资产或发布新版本标签。

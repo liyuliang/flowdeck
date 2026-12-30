@@ -43,33 +43,28 @@ jobs:
           - os: windows-latest
             name: windows-amd64
             platform: windows/amd64
-            asset: flowdeck-windows-amd64-installer.exe
-            nsis: true
-            pack: windows
+            asset: flowdeck-windows-amd64.exe
+            bin: build/bin/flowdeck.exe
           - os: macos-latest
             name: macos-universal
             platform: darwin/universal
-            asset: flowdeck-macos-universal.zip
-            nsis: false
-            pack: macos-zip
+            asset: flowdeck-macos-universal
+            bin: build/bin/flowdeck.app/Contents/MacOS/flowdeck
           - os: macos-latest
             name: macos-arm64
             platform: darwin/arm64
-            asset: flowdeck-macos-arm64.tar.gz
-            nsis: false
-            pack: macos-tar
+            asset: flowdeck-macos-arm64
+            bin: build/bin/flowdeck.app/Contents/MacOS/flowdeck
           - os: macos-15-intel
             name: macos-amd64
             platform: darwin/amd64
-            asset: flowdeck-macos-amd64.tar.gz
-            nsis: false
-            pack: macos-tar
+            asset: flowdeck-macos-amd64
+            bin: build/bin/flowdeck.app/Contents/MacOS/flowdeck
           - os: ubuntu-22.04
             name: linux-amd64
             platform: linux/amd64
-            asset: flowdeck-linux-amd64.tar.gz
-            nsis: false
-            pack: linux
+            asset: flowdeck-linux-amd64
+            bin: build/bin/flowdeck
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -103,22 +98,13 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          wails build -platform "${{ matrix.platform }}" ${{ matrix.nsis && '-nsis' || '' }} \
+          wails build -platform "${{ matrix.platform }}" \
             -ldflags "-X flowdeck/internal/version.Version=${{ steps.ver.outputs.value }}"
-      - name: Package asset
+      - name: Stage executable
         shell: bash
         run: |
-          case "${{ matrix.pack }}" in
-            windows)
-              cp "build/bin/${{ matrix.asset }}" "${{ matrix.asset }}" 2>/dev/null \
-                || cp build/bin/*installer*.exe "${{ matrix.asset }}" ;;
-            macos-zip)
-              ditto -c -k --sequesterRsrc --keepParent build/bin/flowdeck.app "${{ matrix.asset }}" ;;
-            macos-tar)
-              tar -czf "${{ matrix.asset }}" -C build/bin flowdeck.app ;;
-            linux)
-              tar -czf "${{ matrix.asset }}" -C build/bin flowdeck ;;
-          esac
+          cp "${{ matrix.bin }}" "${{ matrix.asset }}"
+          if [[ "${{ runner.os }}" != "Windows" ]]; then chmod +x "${{ matrix.asset }}"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -144,4 +130,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${GITHUB_REF_NAME}" \
-            --notes "FlowDeck ${GITHUB_REF_NAME} 构建产物。未签名 Windows 安装包可能触发 SmartScreen / UAC 提示。"
+            --notes "FlowDeck ${GITHUB_REF_NAME} 各平台可执行文件。macOS / Linux 首次运行需 chmod +x；未签名二进制可能触发系统安全提示。"
