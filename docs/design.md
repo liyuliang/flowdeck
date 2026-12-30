@@ -884,13 +884,12 @@ flowdeck/
 | `isDev` | bool | 当前是否开发构建 |
 | `canSelfUpdate` | bool | 找到匹配平台的资产，可自动更新 |
 
-- 资产命名约定（仅可执行文件，2026-12-30 用户确认）：
+- 资产命名约定（仅可执行文件，2026-12-30 用户确认；同日精简 macOS 为 universal 单一资产）：
 
 | 平台 | 资产文件名 | 构建产物来源 |
 |---|---|---|
 | Windows amd64 | `flowdeck-windows-amd64.exe` | `build/bin/flowdeck.exe` |
-| macOS universal | `flowdeck-macos-universal` | `build/bin/flowdeck.app/Contents/MacOS/flowdeck` |
-| macOS arm64 / amd64 | `flowdeck-macos-arm64` / `flowdeck-macos-amd64` | 同上（对应架构构建） |
+| macOS universal（Apple Silicon + Intel） | `flowdeck-macos-universal` | `build/bin/flowdeck.app/Contents/MacOS/flowdeck`（`darwin/universal` 构建） |
 | Linux amd64 | `flowdeck-linux-amd64` | `build/bin/flowdeck` |
 
 **3）更新弹窗 UI（UpdateDialog.vue，必须展示）**
@@ -927,12 +926,12 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | 环境 | `actions/setup-go@v5`（`go-version-file: go.mod`）、`actions/setup-node@v4`（Node 22）、缓存 Go module 与 npm；`go install github.com/wailsapp/wails/v2/cmd/wails@v2.10.2`；Linux 预装 `libgtk-3-dev / libwebkit2gtk-4.0-dev / libwebkit2gtk-4.1-dev / libayatana-appindicator3-dev / xvfb`（Wails v2.10.2 默认链接 `webkit2gtk-4.0`） |
 | CI 步骤 | `npm ci && npm run build` → `go test ./...` → `wails build -platform <os>/<arch>`（各平台冒烟构建；前端先构建，满足 `main.go` 的 `//go:embed all:frontend/dist`） |
 | 版本注入 | `-ldflags "-X flowdeck/internal/version.Version=<tag 或 build-YYYYMMDD-shortsha>"`；已由 `internal/version` 提供 |
-| 构建矩阵与资产 | 统一 `wails build -platform <os>/<arch>`（无 `-nsis`），上传裸可执行文件：Windows amd64 → `flowdeck-windows-amd64.exe`；macOS universal → `flowdeck-macos-universal`；macOS arm64 / amd64 → `flowdeck-macos-arm64` / `flowdeck-macos-amd64`；Linux amd64 → `flowdeck-linux-amd64`。Unix 资产在 CI 中 `chmod +x` |
+| 构建矩阵与资产 | 3 项矩阵，统一 `wails build -platform <platform>`（无 `-nsis`），上传裸可执行文件：`windows-latest / windows/amd64` → `flowdeck-windows-amd64.exe`；`macos-latest / darwin/universal` → `flowdeck-macos-universal`（兼容 Apple Silicon 与 Intel）；`ubuntu-22.04 / linux/amd64` → `flowdeck-linux-amd64`。Unix 资产在 CI 中 `chmod +x` |
 | 发布 | 仅 tag 触发：等待全平台产物成功后，以 `contents: write` 权限聚合上传裸可执行文件并创建 GitHub Release；不产出 NSIS / zip / tar.gz |
-| 约束 | 只发布构建产物，不在 runner 上执行任意业务脚本；未签名二进制在 Release Notes 注明 macOS / Linux `chmod +x` 与系统安全提示；企业内网可经客户端代理配置直连 GitHub 或手动下载兜底 |
+| 约束 | 只发布构建产物，不在 runner 上执行任意业务脚本；未签名二进制在 Release Notes 注明 macOS / Linux `chmod +x`、macOS universal 兼容双架构与系统安全提示；企业内网可经客户端代理配置直连 GitHub 或手动下载兜底 |
 | 发布流程 | 提交改动 → 按体量递增 SemVer → `git tag -a vX.Y.Z -m "..."` → `git push origin vX.Y.Z` → CI 构建并发布 Release → 清理预发布：`gh release delete <tag> -R liyuliang/flowdeck --cleanup-tag -y` |
 
-**已实现**：`.github/workflows/ci.yml` 单文件（test + build 矩阵 + release）、`internal/version` 版本包与 `GetVersion` 绑定；Release 仅发布各平台裸可执行文件（用户 2026-12-30 确认方案 B）；macOS amd64 使用 `macos-15-intel` runner；未创建 ProjectCheck 定时总结工作流（用户未要求）。
+**已实现**：`.github/workflows/ci.yml` 单文件（test + 3 项 build 矩阵 + release）、`internal/version` 版本包与 `GetVersion` 绑定；Release 仅发布 3 个平台裸可执行文件（用户 2026-12-30 确认方案 B 并精简 macOS 为 universal 单一资产）；未创建 ProjectCheck 定时总结工作流（用户未要求）。
 
 **8）待确定 / 注意点**
 - GitHub 仓库 `owner/repo` 已确定为 `liyuliang/flowdeck`；`internal/updater` 尚未实现；
@@ -1090,7 +1089,7 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | 复选框 | 出错时停止，跳过剩余组合 / 等上一条运行结束再触发下一条 | 失败即停 / 等待上一条结束 |
 | 快捷键参考行 | 批量运行所选（未选时为当前列表第一条） | 批量运行所选 / 当前 |
 | 空状态 | 没有符合条件的流水线；试试清除搜索词、切换分组，或到「全部流水线」查看 | 无匹配流水线；清除筛选后重试 |
-| 更新弹窗说明 | Windows：下载到系统临时目录后通过安装向导覆盖安装并立即退出；macOS / Linux 对应 .app 包 / 单文件替换逻辑…… | 原型 · 下载中不可关闭 |
+| 更新弹窗说明 | 各平台下载对应可执行文件，替换当前程序并重启；目标目录无写权限时提示手动替换 | 原型 · 下载中不可关闭 |
 | 快捷命令标题 | 外部工具：查看最近运行日志 | 查看最近运行日志（分类标签「快捷命令」已表达来源） |
 
 ---
@@ -1370,3 +1369,11 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 - **12.6 自动更新同步**：资产命名表与「4）下载与安装」改为统一单文件替换（`.old` 备份 + 重启 + 启动清理），不再调用 NSIS 安装器；G-09 与风险表同步更新。
 - **CI 修复**：① v0.1.0 的 CI 实测在 `go test ./...` 阶段失败（`main.go:13:12: pattern all:frontend/dist: no matching files found`，`frontend/dist` 未提交）→ `test` job 改为先 `npm ci && npm run build` 再 `go test ./...`；② 首轮新工作流 Linux 构建失败（`Package 'webkit2gtk-4.0' not found`）→ apt 依赖补 `libwebkit2gtk-4.0-dev`（与 4.1 并存）。Windows / macOS universal / arm64 / amd64 裸可执行文件均已通过。
 - **版本影响**：`v0.1.0` 标签已推送但 Release 尚未创建（CI 失败）；新工作流推送后对后续 tag 生效，如需 `v0.1.0` 仅含可执行文件须重跑该 tag 的 workflow。
+
+### 22.7 2026-12-30 · 精简苹果构建矩阵
+
+- **背景**：v0.1.1 发布工作流（run 52749431158）中 Windows / Linux / macOS amd64 均在 1~2 分钟内通过，而 macos-universal 与 macos-arm64 在 GitHub 公共 macOS runner 队列长时间等待后被取消，`Create Release` 跳过、Release 未创建；此前 main 上 run 52740770261 的 macos-arm64 亦排队 15 分钟被取消。
+- **用户确认**：macOS 仅发布 `flowdeck-macos-universal`（universal 兼容 Apple Silicon 与 Intel）；新配置合入后重跑 v0.1.1 工作流补齐 Release。
+- **决策**：构建矩阵 5 → 3（Windows amd64、macOS universal、Linux amd64），发布 3 个可执行文件；不再单独构建 macOS arm64 / amd64，移除 `macos-15-intel` runner 使用；Release Notes 补充 universal 双架构说明；12.6 资产表、CI 规格表、更新弹窗说明与原型模拟资产名同步。
+- **影响**：macOS 用户统一下载 `flowdeck-macos-universal`，无需辨别芯片架构；后续 `internal/updater` 在 `darwin` 下唯一匹配该资产，单文件替换与 `.old` 清理不变。
+- **验收标准**：工作流解析为 3 项矩阵 / 3 个资产；v0.1.1 重跑后 Release 资产恰为 `flowdeck-windows-amd64.exe`、`flowdeck-macos-universal`、`flowdeck-linux-amd64`。
