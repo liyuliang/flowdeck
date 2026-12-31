@@ -1601,3 +1601,9 @@ Wails 绑定新增 `app_commands.go`：
 - 工作流 `build` 矩阵仅 1 项（`windows-amd64`），`test` 与 `release` 均通过；
 - `v0.2.0` Release 资产恰为 `flowdeck-windows-amd64.exe` 一个文件，版本号由 tag 注入为 `v0.2.0`；
 - 12.6 资产表 / CI 规格表与 `ci.yml` 一致，并注明 macOS / Linux 资产为「暂不构建（后续恢复）」。
+
+**实测结果（2026-12-31）**
+- 旧三平台 run `52909030587` 取消时 Windows / Linux 已成功，`Build macos-universal` 卡在构建阶段（7m31s 未完成），`Create Release` 跳过且未创建 Release；
+- 新 run `52910185073` 约 2m52s 全绿（`Test & Frontend` → `Build windows-amd64` 1m34s → `Create Release` 23s）；
+- `v0.2.0` Release 已发布，资产恰为 `flowdeck-windows-amd64.exe`（16,171,520 字节，sha256 `6a99b8d3ce9581bccd5654c6f89d27ff5e37a5ced436f8ce01f3a1bff32965d1`），说明为 Windows x86-64 与未签名提示；
+- 偏差：GitHub Actions 对 `actions/checkout@v4` 等输出 Node.js 20 deprecated 警告（runner 强制使用 Node 24），不影响构建结果，暂不调整 action 版本。
