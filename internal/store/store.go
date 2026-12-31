@@ -139,7 +139,10 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
-	return s.migrateTagsReleases()
+	if err := s.migrateTagsReleases(); err != nil {
+		return err
+	}
+	return s.migrateP2()
 }
 
 func (s *Store) UpsertPipelines(orgID string, list []PipelineRecord) error {
@@ -301,8 +304,16 @@ func (s *Store) ListRuns(orgID string, pipelineID int64, limit int) ([]RunRecord
 	if limit <= 0 {
 		limit = 20
 	}
-	rows, err := s.db.Query(`SELECT pipeline_id,run_id,status,start_time,end_time,trigger_mode,creator,branch,commit_id FROM pipeline_runs
-		WHERE org_id=? AND pipeline_id=? ORDER BY run_id DESC LIMIT ?`, orgID, pipelineID, limit)
+	q := `SELECT pipeline_id,run_id,status,start_time,end_time,trigger_mode,creator,branch,commit_id FROM pipeline_runs
+		WHERE org_id=?`
+	args := []any{orgID}
+	if pipelineID > 0 {
+		q += ` AND pipeline_id=?`
+		args = append(args, pipelineID)
+	}
+	q += ` ORDER BY run_id DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}

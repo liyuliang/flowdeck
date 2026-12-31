@@ -4,6 +4,7 @@ import {main} from '../models';
 import {store} from '../models';
 import {projectcheck} from '../models';
 import {yunxiao} from '../models';
+import {terminal} from '../models';
 import {runconfig} from '../models';
 
 export function AddPipelineTag(arg1:number,arg2:string):Promise<void>;
@@ -12,7 +13,19 @@ export function BatchJobAction(arg1:main.JobActionRequest):Promise<main.BatchRes
 
 export function BatchRun(arg1:main.BatchRunRequest):Promise<main.BatchResult>;
 
+export function CancelCommand(arg1:string):Promise<void>;
+
+export function CheckForUpdate(arg1:boolean):Promise<main.UpdateInfo>;
+
 export function ClearCheckAPIKey():Promise<void>;
+
+export function CloseTerminal(arg1:string):Promise<void>;
+
+export function DeleteCommand(arg1:string):Promise<void>;
+
+export function DownloadAndInstallUpdate():Promise<void>;
+
+export function ExportReport(arg1:main.ExportReportRequest):Promise<main.ExportResult>;
 
 export function GenerateCheckReport(arg1:main.CheckReportRequest):Promise<main.CheckReportView>;
 
@@ -24,13 +37,19 @@ export function GetLatestRun(arg1:number,arg2:boolean):Promise<main.RunParamsVie
 
 export function GetPipelineDetail(arg1:number):Promise<main.PipelineDetailView>;
 
+export function GetPipelineRelations(arg1:number):Promise<main.RelationDetailView>;
+
 export function GetPipelineTags(arg1:number):Promise<Array<store.PipelineTagView>>;
+
+export function GetRepositoryDetail(arg1:number):Promise<main.RepoDetailView>;
 
 export function GetState():Promise<main.AppState>;
 
 export function GetVersion():Promise<string>;
 
 export function ImportCheckConfig(arg1:string):Promise<main.CheckConfigView>;
+
+export function IsDangerousCommand(arg1:string):Promise<boolean>;
 
 export function ListActionableJobs(arg1:number,arg2:number):Promise<Array<main.ActionableJobView>>;
 
@@ -42,7 +61,13 @@ export function ListCachedPipelines(arg1:main.PipelineFilter):Promise<Array<stor
 
 export function ListCheckReports(arg1:string,arg2:string):Promise<Array<projectcheck.ReportInfo>>;
 
+export function ListCommandHistory(arg1:number):Promise<Array<main.CommandHistory>>;
+
+export function ListCommands():Promise<Array<main.LocalCommand>>;
+
 export function ListJobsByAction(arg1:string,arg2:Array<number>):Promise<Array<main.ActionableJobView>>;
+
+export function ListNamespaceTree():Promise<Array<main.NamespaceNode>>;
 
 export function ListOrganizations():Promise<Array<yunxiao.Organization>>;
 
@@ -52,9 +77,17 @@ export function ListPipelineTagsMap(arg1:Array<number>):Promise<Record<number, A
 
 export function ListPipelines(arg1:string,arg2:number,arg3:number):Promise<yunxiao.PipelinePage>;
 
+export function ListRelations(arg1:main.RelationFilter):Promise<main.RelationGraph>;
+
 export function ListReleases(arg1:number,arg2:number):Promise<Array<store.ReleaseRecord>>;
 
+export function ListRepositories(arg1:main.RepoFilter):Promise<main.RepoListResult>;
+
+export function ListRepositoryRefs(arg1:number,arg2:string,arg3:string):Promise<Array<yunxiao.Ref>>;
+
 export function ListRuns(arg1:number,arg2:boolean):Promise<Array<store.RunRecord>>;
+
+export function ListShells():Promise<Array<terminal.ShellInfo>>;
 
 export function ListTagSummaries():Promise<Array<store.PipelineTagSummary>>;
 
@@ -66,15 +99,25 @@ export function Logout():Promise<void>;
 
 export function OpenCheckReportDir(arg1:string):Promise<void>;
 
+export function OpenTerminal(arg1:string,arg2:string):Promise<main.TerminalSession>;
+
+export function OpenUpdatePage():Promise<void>;
+
 export function RefreshAutoTags(arg1:Array<number>):Promise<void>;
 
 export function RefreshLatestRuns(arg1:Array<number>):Promise<Record<number, store.RunRecord>>;
 
 export function RemovePipelineTag(arg1:number,arg2:string):Promise<void>;
 
+export function RepoWebViewURL(arg1:number):Promise<string>;
+
+export function ResizeTerminal(arg1:string,arg2:number,arg3:number):Promise<void>;
+
 export function RestoreAutoTag(arg1:number,arg2:string):Promise<void>;
 
 export function RetryLatestFailed(arg1:Array<number>):Promise<main.BatchResult>;
+
+export function RunCommand(arg1:main.RunCommandRequest):Promise<main.RunCommandResult>;
 
 export function RunPipeline(arg1:number,arg2:runconfig.RunInvocation):Promise<number>;
 
@@ -82,11 +125,15 @@ export function SaveCheckAPIKey(arg1:string,arg2:string):Promise<void>;
 
 export function SaveCheckConfig(arg1:projectcheck.Config):Promise<void>;
 
+export function SaveCommand(arg1:main.LocalCommand):Promise<void>;
+
 export function SearchPipelines(arg1:main.PipelineFilter):Promise<main.PipelineSearchResult>;
 
 export function SetAllowSkip(arg1:boolean):Promise<void>;
 
 export function SetOrganization(arg1:string,arg2:string):Promise<void>;
+
+export function SetRepositoryLocalPath(arg1:number,arg2:string):Promise<void>;
 
 export function StopRun(arg1:number,arg2:number):Promise<void>;
 
@@ -96,4 +143,12 @@ export function SyncAll():Promise<main.SyncResult>;
 
 export function SyncProdReleases():Promise<number>;
 
+export function SyncRelations(arg1:Array<number>):Promise<main.RelationSyncResult>;
+
 export function SyncReleases(arg1:number,arg2:number):Promise<main.ReleasePage>;
+
+export function SyncRepositories():Promise<main.RepoSyncResult>;
+
+export function ToggleRepositoryFavorite(arg1:number,arg2:boolean):Promise<void>;
+
+export function WriteTerminal(arg1:string,arg2:string):Promise<void>;

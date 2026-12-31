@@ -11,7 +11,10 @@ import (
 
 	"flowdeck/internal/appconfig"
 	"flowdeck/internal/auth"
+	"flowdeck/internal/commandrunner"
 	"flowdeck/internal/store"
+	"flowdeck/internal/terminal"
+	"flowdeck/internal/updater"
 	"flowdeck/internal/version"
 	"flowdeck/internal/yunxiao"
 )
@@ -35,6 +38,20 @@ type App struct {
 	api     *yunxiao.Client
 	hc      *http.Client
 	loginMu sync.Mutex
+
+	termMu    sync.Mutex
+	term      *terminal.Manager
+	cmdMu     sync.Mutex
+	cmds      *commandrunner.Manager
+	updMu     sync.Mutex
+	lastUpdate *updater.UpdateInfo
+}
+
+func (a *App) baseCtx() context.Context {
+	if a.ctx != nil {
+		return a.ctx
+	}
+	return context.Background()
 }
 
 func NewApp() *App {
@@ -57,6 +74,24 @@ func (a *App) startup(ctx context.Context) {
 	a.api = yunxiao.NewClient(cfg.BaseURL, a.auth, a.hc)
 	if db, err := store.Open(""); err == nil {
 		a.db = db
+	}
+	_ = updater.CleanupOldBinary()
+	a.startupUpdateCheck()
+}
+
+// shutdown 在应用退出时回收所有 PTY 与本地命令子进程。
+func (a *App) shutdown(ctx context.Context) {
+	a.termMu.Lock()
+	term := a.term
+	a.termMu.Unlock()
+	if term != nil {
+		term.CloseAll()
+	}
+	a.cmdMu.Lock()
+	cmds := a.cmds
+	a.cmdMu.Unlock()
+	if cmds != nil {
+		cmds.CloseAll()
 	}
 }
 

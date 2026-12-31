@@ -30,8 +30,9 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 11, G: 18, B: 32, A: 1},
-		OnStartup:        app.startup,
-		Bind: []interface{}{
+                OnStartup:        app.startup,
+                OnShutdown:       app.shutdown,
+                Bind: []interface{}{
 			app,
 		},
 	})

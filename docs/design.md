@@ -934,7 +934,7 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 **已实现**：`.github/workflows/ci.yml` 单文件（test + 3 项 build 矩阵 + release）、`internal/version` 版本包与 `GetVersion` 绑定；Release 仅发布 3 个平台裸可执行文件（用户 2026-12-30 确认方案 B 并精简 macOS 为 universal 单一资产）；未创建 ProjectCheck 定时总结工作流（用户未要求）。
 
 **8）待确定 / 注意点**
-- GitHub 仓库 `owner/repo` 已确定为 `liyuliang/flowdeck`；`internal/updater` 尚未实现；
+- GitHub 仓库 `owner/repo` 已确定为 `liyuliang/flowdeck`；`internal/updater` 已实现（见 13.3 2B 实测结果）；
 - 企业内网可能无法直连 GitHub API：优先复用代理（A-08），必要时配置镜像 base URL / 手动下载兜底；
 - Windows / macOS 未签名可执行文件可能触发 SmartScreen / UAC / Gatekeeper 提示，需在发布说明中说明（后续可加签名）；
 - 自动更新只从固定 Release 资产下载，不执行除替换可执行文件之外的任意脚本。
@@ -1091,6 +1091,206 @@ frontend/src/components/UpdateDialog.vue   更新弹窗 + 设置页「检查更�
 | 空状态 | 没有符合条件的流水线；试试清除搜索词、切换分组，或到「全部流水线」查看 | 无匹配流水线；清除筛选后重试 |
 | 更新弹窗说明 | 各平台下载对应可执行文件，替换当前程序并重启；目标目录无写权限时提示手动替换 | 原型 · 下载中不可关闭 |
 | 快捷命令标题 | 外部工具：查看最近运行日志 | 查看最近运行日志（分类标签「快捷命令」已表达来源） |
+
+### 13.1 视觉风格：企业版方案（已确认）
+
+**背景与目标**：原原型 `docs/prototype/index.html` 为暗色霓虹渐变风格（蓝紫渐变主按钮、全圆角胶囊标签、发光阴影），按钮层级不清、整体偏消费级。用户反馈"按钮 UI 与整体风格偏丑"，需要一个面向企业运维控制台的稳重方案。2026-12-31 用户确认采用本方案；主原型已替换为浅色企业风（单文件、离线可打开、模拟数据，交互脚本与原原型完全一致）。
+
+**风格定义（浅色企业控制台）**
+
+| 项 | 方案 |
+|---|---|
+| 底色与层级 | 页面 `#f4f6f9`，卡片 / 顶栏 / 侧栏 `#ffffff`，表头与弹层头 `#f7f9fc`；1px 细边框 `#e3e8f0` / `#cfd8e6`；卡片圆角 6px，无渐变、无发光、无重阴影 |
+| 主色与状态色 | 单主色企业蓝 `#1668dc`；成功 `#15803d`、失败 `#c62828`、等待 `#b45309`、终止 `#9aa5b6`；状态用浅底标签与色点，取消荧光脉冲扩散 |
+| 字体与密度 | 系统字体（Segoe UI / Microsoft YaHei / PingFang SC）；正文 12.5~13px，紧凑行高，主信息深灰 `#111827`、次要 `#4b5563`、弱化 `#7a8699` |
+| 品牌 | 单色蓝方形图标替代渐变图标；顶栏、菜单栏白底细分割线 |
+
+**按钮规范（本次重点）**
+
+| 类型 | 样式 | 用途 |
+|---|---|---|
+| 主按钮 `.btn-primary` | 纯色蓝 `#1668dc` 实底白字，4px 圆角，1px 实边，hover 加深 `#0f56ba` | 弹框确认、批量执行、运行主操作 |
+| 次按钮 `.btn` | 白底 + 1px `#cfd8e6` 边框 + 深灰字，hover 浅蓝底蓝边 | 常规操作（发版、标签、取消、导出） |
+| 文字按钮 `.btn-ghost` | 无边框透明底，hover 浅灰底 | 顶栏工具、更多、行内弱操作 |
+| 危险按钮 `.btn-danger` | 白底 + 红边红字；与 `.btn-primary` 组合时为实心红白字 | 中止、终止、跳过、拒绝确认 |
+| 表格行内主操作 | `.ops .btn-primary` 特化为浅蓝底蓝字（操作列不出现整列实心蓝） | 保持表格清爽、突出弹框主按钮 |
+| 禁用态 | 浅灰底 + 灰字 + 50% 不透明度，保持 tooltip 说明 | 不可用批量操作 |
+
+尺寸：常规 `5px 12px`、`btn-sm` `3px 9px`、`btn-xs` `2px 7px`，统一 4px / 3px 圆角；不使用渐变、胶囊形与外发光。
+
+**功能 / 交互 / 文案变更**：无。全部页面、导航、列表 / 分组卡片 / 服务聚合行、批量操作、弹框、菜单、命令面板、终端与快捷键保持原样；文案继续遵循第 13 章「文案规范（简约风格）」。本次仅改视觉样式与品牌图标。
+
+**涉及模块与影响范围**
+
+- 原型：`docs/prototype/index.html`（已替换为浅色企业风；3.7 / 13 章原型引用不变）。
+- 前端：`frontend/src/style.css`（主题变量与通用按钮 / 输入 / 登录 / 控制台样式）、`frontend/src/components/LoginView.vue` 与 `ConsoleView.vue`（单色蓝方形图标 + scoped 样式）。
+- 无影响：Go 后端、OpenAPI 调用、数据模型、接口与文案均不变。
+
+**验收标准与实测结果（2026-12-31）**
+
+1. 原型离线打开，交互与原版逐项一致：`<script>` 内容逐字一致，`node --check` 通过。
+2. 按钮四类层级清晰，无渐变 / 发光 / 胶囊形；行内操作列无整列实心主按钮。实测通过。
+3. 浅色主题下文字、边框、状态色对比可读；弹框、抽屉、菜单、命令面板、终端、批量栏风格统一。实测通过（1440×900 无头 Chrome 主界面截图核对）。
+4. 所有文案与第 13 章简约规范一致，无新增或改动文案。实测通过。
+5. 前端构建：`cd frontend && npm run build`（`vue-tsc --noEmit && vite build`）通过；前端源码中无残留暗色主题硬编码。
+
+**状态**：已确认并落地；分组卡片 / 服务聚合行 / 命令面板等增强界面见 13.2 第一期实现，后续新增组件按本节规范开发。
+
+### 13.2 企业版界面落地：分期实现方案（已确认并落地）
+
+**背景与目标**：13.1 的企业风格已覆盖现有 P0 页面；用户要求「继续实现」，即把 `docs/prototype/index.html` 中已演示、但前端尚未落地的界面按企业风补齐。后端已提供同步、检索、标签、批量运行、卡点干预等接口；代码仓、调用关系、本地终端仍属 P2 且无对应接口，故按依赖分层，先做不阻塞后端的界面增强。
+
+**本期范围（第一期：纯前端界面增强，不改 Go、不新增接口）**
+
+| 功能 | 交互与数据来源 | 文案（简约风格） |
+|---|---|---|
+| 左侧侧栏 | 流水线域导航：全部 / 收藏 / 最近 / 待审批 / 分组 / 标签；数量徽标来自现有本地 `pipelines`、`tagsMap`、待审批任务；点击联动主区筛选，隐藏侧栏按钮在顶栏 | 全部 / 收藏 / 最近 / 待审批 / 分组 / 标签 |
+| 视图切换 | 分段控件切换「列表 / 分组 / 服务」：列表沿用现有表格；分组按 `groupName` 渲染卡片（组头「筛选」）；服务按服务名 + 环境聚合（复用现有名称与 `envName`） | 列表 / 分组 / 服务 |
+| 快捷筛选 | Chips：运行中 / 等待中 / 失败 / 收藏 / 有分组；与搜索、标签筛选叠加，显示命中数量 | 运行中 / 等待中 / 失败 / 收藏 / 有分组 |
+| 命令面板 | `Ctrl+Shift+A` 打开；检索并执行当前已有动作（刷新、同步、切换视图、清除筛选、待审批、打开运行弹框）与流水线跳转；↑↓ / Enter / Esc | 命令面板 |
+| 菜单与快捷键 | 视图 / 运行 / 工具 / 帮助下拉菜单，与命令面板共用动作表；帮助中提供快捷键参考 | 快捷键参考 |
+
+收藏与「最近」以 `localStorage` 本地记录实现（不落库、不新增后端字段）；侧栏「待审批」徽标取本地 `WAITING` 状态计数，命令面板 / 菜单「待审批」动作调用现有 `ListWaitingValidations(100)` 展示待办。
+
+**不在本期（后续单独确认）**：代码仓视图与代码组树、调用关系徽标与 DAG、底部终端与本地命令引擎、自动更新弹窗、报表导出。这些依赖 P2 后端接口或 Go 侧进程管理。
+
+**涉及模块与影响范围**：新增 `frontend/src/components/ConsoleSidebar.vue`、`CommandPalette.vue`；修改 `frontend/src/components/ConsoleView.vue`（模板、交互逻辑、scoped 样式）、`frontend/src/style.css`（通用弹层样式）；沿用 13.1 色板与按钮规范。Go 后端、Wails 绑定、数据模型与接口无变化；现有文案、搜索与批量操作行为不变。
+
+**验收标准与实测结果（2026-12-31）**
+
+1. `cd frontend && npm run build` 通过；`wails build` 通过；`go test ./...` 全部通过。现有登录 / 搜索 / 标签 / 批量运行 / 卡点操作未改动。
+2. 侧栏各导航项按本地 `pipelines` / 标签 / 收藏 / 最近筛选，数量徽标与列表一致；搜索框 ☰ 按钮可隐藏 / 显示侧栏。
+3. 三种视图共用同一 `filtered` 与分页集合，快捷操作（运行、参数、标签、发版）均可用。
+4. 命令面板（`Ctrl+Shift+A`）可检索并执行动作表与当前页流水线，↑↓ / Enter / Esc 生效；菜单与面板共用动作表；帮助 → 快捷键参考可打开。
+5. 所有新界面沿用 13.1 企业风按钮与配色，文案遵循第 13 章简约规范。
+
+**偏差与说明**：分组卡片头部采用「筛选」而非「整组运行」——后端 `BatchRun` 仅支持单条流水线参数矩阵，未提供跨流水线批量运行接口，避免放置不可用按钮；侧栏「待审批」徽标用本地 `WAITING` 计数，避免启动时对全部活跃运行发起 `GetPipelineRun` 请求。
+
+**状态**：第一期已确认并实现；完成 `npm run build`、`wails build`、`go test ./...` 验证。
+
+### 13.3 二期接口设计（P2，2A / 2B 均已落地）
+
+**背景与目标**：第一期（13.2）完成企业风侧栏、三视图、快捷筛选与命令面板；原型剩余能力依赖云效 OpenAPI 客户端扩展或 Go 侧进程管理。本节定义二期需新增的 Wails 绑定、云效 API 方法、本地数据模型与前后端事件，供确认后编码。现状：云效客户端 `internal/yunxiao/api.go` 仅实现 8 个流水线方法；本地已建 `pipelines` / `pipeline_runs` / `pipeline_groups` / `pipeline_releases` / `pipeline_tags` 等表，14 章已规划 `repositories` / `code_groups` / `repository_pipelines` / `pipeline_relations`，二期直接复用规划字段。
+
+**总体约定**
+
+- 绑定方法放根包 `app_*.go`，统一经 `a.orgID()` 取组织、`a.withDB()` 确保库就绪；读操作带 context 超时与 429/5xx 退避，写操作写 `audit_logs` 并遵循「预览 → 二次确认 → 执行进度 → 结果面板」。
+- 云效路径集中在 `internal/yunxiao`，业务层不拼 URL；Wails 事件统一 `domain:action`，节流 120ms、仅推增量。
+- 界面沿用 13.1 企业风色板与按钮规范，文案遵循第 13 章简约风格；第一期已有绑定签名与弹框不改。
+
+**一、代码仓视图与代码组树**
+
+云效客户端新增 `internal/yunxiao/repos.go`（路径见 12.4，均已实测 200）：
+
+| 方法 | 说明 |
+|---|---|
+| `ListRepositories(ctx, org, page, perPage, orderBy, sort)` | 用户可访问仓库分页列表（id/name/pathWithNamespace/webUrl/visibility/accessLevel/archived/lastActivityAt） |
+| `GetRepository(ctx, org, repoIDOrPath)` | 仓库详情 |
+| `ListNamespaces(ctx, org, page, perPage)` | 代码组/命名空间树（parentId/fullPath/pathWithNamespace） |
+| `ListGroupRepositories(ctx, org, groupID, page, perPage)` | 按代码组取仓库 |
+| `ListBranches` / `ListTags(ctx, org, repo, keyword, page, perPage)` | 分支 / Tag 选择器（仓库分支矩阵批量运行入口） |
+
+Wails 绑定新增 `app_repos.go`：
+
+| 方法 | 说明 |
+|---|---|
+| `SyncRepositories() (*RepoSyncResult, error)` | 顺序分页同步仓库与命名空间（并发≤3，失败计数不中断），写入 `repositories` / `code_groups` |
+| `ListRepositories(filter RepoFilter) (*RepoListResult, error)` | 本地筛选（关键词/权限/归档/收藏/代码组/标签）与排序，返回 `items` 与 `counts` |
+| `ListNamespaceTree() ([]NamespaceNode, error)` | 代码组树，仓库数由本地聚合，支持展开记忆 |
+| `GetRepositoryDetail(repoID int64) (*RepoDetailView, error)` | 仓库信息 + 关联流水线（`repository_pipelines` 按 source/trigger/artifact 标注关联方式） |
+| `ToggleRepositoryFavorite(repoID int64, fav bool) error` | 收藏仓库 |
+| `SetRepositoryLocalPath(repoID int64, path string) error` | 本地工作区映射，供终端 cwd 继承 |
+
+交互与文案：侧栏双域「流水线 / 代码仓」；代码仓列表筛选「全部 / 我参与的 / 收藏 / 归档 / 代码组 / 标签」，列「代码仓 / 权限 / 关联 / 活跃」；详情页「关联流水线 / 分支矩阵 / 终端打开」。关联表由 `GetPipeline` 的 sources/triggers 与 `pipeline_releases` 本地推导，不额外全量调用关联接口。
+
+**二、调用关系自动发现与关系图**
+
+云效客户端新增 `ListPipelineRelations`、`ListPipelineArtifacts`；复用 `GetPipeline`（YAML 中提取子流水线触发、flow 制品源）、`ListPipelineRuns` / `GetPipelineRun`（触发来源字段以联调为准）。
+
+Wails 绑定新增 `app_relations.go`：
+
+| 方法 | 说明 |
+|---|---|
+| `SyncRelations(pipelineIDs []int64) (*RelationSyncResult, error)` | 按配置与运行来源推导上下游边，写入 `pipeline_relations`；403 无权限条目跳过并计数 |
+| `ListRelations(filter RelationFilter) (*RelationGraph, error)` | 返回 `nodes` / `edges`（type、confidence、cycle、上下游计数），供关系图与批量操作影响预览 |
+| `GetPipelineRelations(pipelineID int64) (*RelationDetailView, error)` | 单条上下游列表，供列表徽标与抽屉 |
+| `ExportRelationImage(pipelineID int64, path string) error` | 导出 DAG 图片（前端渲染导出，后端仅提供路径写权限校验；可选） |
+
+数据模型：复用 14 章 `pipeline_relations`（relation_type：trigger / product / runtime / local_manual / local_batch）。交互与文案：列表「调用关系」列显示「上游 2」「下游 3」「环」徽标，点击打开关系抽屉；批量预览展示影响范围与环检测告警。
+
+**三、底部终端与本地命令引擎**（对齐 12.7）
+
+新增第三方依赖：Unix `github.com/creack/pty`、Windows ConPTY（选型验证 Windows 10 1809+ 与 WebView2）、前端 `xterm.js` + `@xterm/addon-fit`（离线打包）。
+
+Wails 绑定新增 `app_terminal.go`：
+
+| 方法 / 事件 | 说明 |
+|---|---|
+| `ListShells() ([]ShellInfo, error)` | 探测 PowerShell / cmd / Git Bash / Unix shell |
+| `OpenTerminal(shell, cwd string) (*TerminalSession, error)` | 创建 PTY 会话，返回 sessionId |
+| `WriteTerminal(id, data string) error` / `ResizeTerminal(id, cols, rows int) error` / `CloseTerminal(id string) error` | 输入、尺寸、回收；应用退出关闭全部会话 |
+| 事件 `terminal:output` / `terminal:exit` | 16~30ms 合帧，单帧 ≤64KB；退出码 |
+
+Wails 绑定新增 `app_commands.go`：
+
+| 方法 / 事件 | 说明 |
+|---|---|
+| `ListCommands()` / `SaveCommand(cmd LocalCommand)` / `DeleteCommand(id)` | 快捷命令模板增删改查 |
+| `RunCommand(req RunCommandRequest) (*RunCommandResult, error)` | 非交互执行，变量替换 `$PIPELINE_ID / $RUN_ID / $BRANCH / $REPO_PATH / $WORKSPACE / $SELECTION` |
+| `CancelCommand(id string) error` | 进程树终止（Windows Job Object / `taskkill /T`，Unix 进程组） |
+| 事件 `command:output` / `command:done` | stdout/stderr 逐行推送、退出码与耗时 |
+
+数据模型新增 `local_commands(id, name, command, cwd, env_json, shortcut, confirm, show_in_run)`、`command_history(id, command_id, command, cwd, exit_code, duration_ms, started_at)`（不存完整输出）。安全：不注入云效令牌；危险命令模式强制二次确认；终端输出不写业务日志；Windows GBK ↔ UTF-8 自动识别。文案：终端 / 运行 / 新建终端 / 清空 / 最大化 / 隐藏。
+
+**四、自动更新**（完全对齐 12.6，无设计变更）
+
+新增 `app_updater.go` 与 `internal/updater`：`CheckForUpdate(manual bool) (*UpdateInfo, error)`、`DownloadAndInstallUpdate() error`、事件 `updater:progress`（节流 120ms）。前端 `UpdateDialog.vue` 沿用原型弹窗与 13.1 按钮规范，含「立即更新并重启」「前往 GitHub 下载」「暂不更新」。
+
+**五、报表导出**（复用现有本地表，不新增接口依赖）
+
+新增 `app_reports.go`：`ExportReport(req ExportReportRequest) (*ExportResult, error)`；`type` ∈ runs / batches / audit，`format` = csv（XLSX 留扩展位）；字段白名单导出，单元格以 `=` / `+` / `-` / `@` 开头时加前导单引号防公式注入；写用户选定目录并打开目录。文案：导出 / 预览 / 打开目录。
+
+**模块与影响范围**
+
+- Go 新增：`app_repos.go`、`app_relations.go`、`app_terminal.go`、`app_commands.go`、`app_updater.go`、`app_reports.go`；`internal/yunxiao/repos.go`、`relations.go`；`internal/updater/`、`internal/terminal/`、`internal/commandrunner/`；`internal/store` 迁移新增 `local_commands`、`command_history`（其余表按 14 章规划落地）。
+- 前端新增：`ReposView.vue`、`RelationDrawer.vue`、`ToolWindow.vue`、`UpdateDialog.vue`；扩展 `ConsoleSidebar.vue`、`CommandPalette.vue`、菜单栏与 `ConsoleView.vue`。
+- 无影响：现有 P0/P1 绑定签名、API 路径与前端弹框；Wails 绑定需重新生成 `frontend/wailsjs`。
+
+**分期与验收标准**
+
+- **2A（无新第三方依赖）**：代码仓视图与代码组树、调用关系、报表导出。
+- **2B（引入 PTY / xterm / updater）**：底部终端、本地命令引擎、自动更新。
+
+1. `go test ./...`、`cd frontend && npm run build`、`wails build` 均通过；新包单测覆盖同步分页、关系推导与环检测、CSV 注入防护、版本比较与下载节流。
+2. 代码仓分页同步可完整落库，组树层级与仓库计数准确；仓库详情可列出关联流水线并进入分支矩阵运行；403 仓库不阻塞同步。
+3. 调用关系徽标与抽屉展示上下游，环检测告警出现在列表与批量预览；无权限流水线不重复请求。
+4. 报表导出字段与筛选一致，公式注入内容被安全转义，导出文件可在表格软件正常打开。
+5. 终端多标签可新建 / 切换 / 关闭 / 最大化，输入可回显、Ctrl+C 可中断、关闭或退出时子进程无残留；ANSI 与 Windows 中文编码正常。
+6. 快捷命令模板变量替换正确，危险命令二次确认，执行历史不含完整输出；命令面板与菜单可调用全部新能力。
+7. 自动更新仅在新版本时弹出启动提示；下载中不可关闭、不可重复触发；失败恢复可用操作并保留手动下载入口。
+8. 所有新增界面沿用 13.1 企业风按钮与配色，文案遵循第 13 章简约规范。
+
+**2A 实测结果与偏差（2026-12-31）**
+
+- 验收：`go test ./...` 全部通过（新增 `internal/report`、`internal/yunxiao/repos_test.go`、`internal/store/repos_test.go`、`app_relations_test.go`）；`wails build` 通过；`cd frontend && npm run build` 通过。
+- 落地：新增 `internal/yunxiao/repos.go`、`relations.go`，`internal/store/repos.go`（4 张表迁移），`internal/report/export.go`，`app_repos.go`、`app_relations.go`、`app_reports.go`；前端新增 `ReposView.vue`、`RelationDrawer.vue`、`ExportDialog.vue`，并扩展 `ConsoleView.vue` 顶栏域切换、操作列关系徽标、菜单与命令面板。
+- 偏差 1：代码仓标签筛选未实现（未建 `repo_tags` 表），实际支持关键词、权限、归档、收藏、代码组与排序。
+- 偏差 2：`repository_pipelines` 关联由 `SyncRelations` 在遍历 `GetPipeline` 时一并写入，避免 `SyncRepositories` 重复全量请求；新增 `ListRepositoryRefs` 代理分支 / Tag 列表。
+- 偏差 3：`ExportRelationImage` 列为可选，2A 未实现；`ExportReport` 仅 CSV，路径留空时导出到程序目录 `flowdeck-<type>.csv`，前端展示并支持复制路径。
+- 偏差 4：调用关系以本地配置推导为主，`ListPipelineRelations` 失败时静默降级并计入 `SyncRelations.Errors`，不阻塞同步。
+
+**2B 实测结果与偏差（2026-12-31）**
+
+- 验收：`go test ./...` 全部通过（新增 `internal/commandrunner`、`internal/updater`、`internal/terminal`、`internal/store/commands_test.go`、`app_commands_test.go`）；`cd frontend && npm run build` 通过；`wails build` 通过。
+- 终端实测：`TestConPTYSession` 在 Windows 10 19045 上真实启动 `cmd`、回显 `FLOWDECK-PTY-OK`、中文 GBK 解码正常、`exit` 后正确触发退出事件；输出按 30ms / 64KB 合帧并通过 `terminal:output`（base64 UTF-8）推送。
+- 落地：新增 `internal/terminal`（ConPTY / Unix pty）、`internal/commandrunner`、`internal/updater`、`internal/store/commands.go`（`local_commands` / `command_history` 两张表），`app_terminal.go`、`app_commands.go`、`app_updater.go`；`main.go` 接入 `OnShutdown` 回收子进程，`app.go` 启动时执行 `CleanupOldBinary()` 并延迟 2.5s 异步静默检查；前端新增 `ToolWindow.vue`（xterm 多标签 + 运行输出 + 命令模板）、`UpdateDialog.vue`，并扩展 `ConsoleView.vue` 菜单、命令面板、快捷键（`Alt+F12` / `Alt+4` / `Ctrl+Shift+T`）与顶部版本号入口。
+- 偏差 1：终端输出事件统一为 base64 编码的 UTF-8 文本（避免控制字符在 JSON 中丢失），前端解码后写入 xterm；本地命令输出仍为纯文本增量。
+- 偏差 2：Windows ConPTY 的 `Read` 在子进程退出后可能继续阻塞，改为独立 goroutine 等待 `Wait` 返回后关闭句柄并推送 `terminal:exit`；退出检测已在真机验证。
+- 偏差 3：危险命令二次确认采用「后端返回 `requiresConfirm` → 前端展示完整命令行确认 → 携带 `confirmDangerous` 重发」；模板 `confirm` 字段同样由前端确认。执行历史仅记录命令与退出码，不存输出。
+- 偏差 4：自动更新支持 `updater:progress`（120ms 节流）与失败后保留「前往 GitHub 下载」；Windows 目标目录不可写时降级下载到 `%TEMP%` 并返回 `ErrManualReplace` 提示手动替换；开发构建不触发启动自动提示，但手动检查始终展示结果。
+- 偏差 5：终端工具窗口的布局（显示 / 页签 / 高度 / 最大化 / 工作目录）以 `localStorage` 持久化，未新增 `settings` 表字段；`$REPO_PATH` / `$WORKSPACE` 取工具窗口当前工作目录（代码仓本地映射可在详情中设置后传入），`$PIPELINE_ID` / `$RUN_ID` / `$BRANCH` / `$SELECTION` 取当前选中行上下文。
+
+**状态**：2A（代码仓与代码组树、调用关系、报表导出）与 2B（终端、本地命令、自动更新）均已确认并实现。
 
 ---
 

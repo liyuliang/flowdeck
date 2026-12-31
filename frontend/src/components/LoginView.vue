@@ -27,18 +27,11 @@ async function startLogin() {
   <div class="login-screen">
     <div class="login-card">
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-        <defs>
-          <linearGradient id="fd-logo" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#38bdf8"/>
-            <stop offset="1" stop-color="#6366f1"/>
-          </linearGradient>
-        </defs>
-        <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#fd-logo)" opacity="0.16"/>
-        <rect x="2.5" y="2.5" width="43" height="43" rx="11.5" fill="none" stroke="url(#fd-logo)" stroke-opacity="0.65"/>
-        <path d="M18 16 L29.5 23 M18 32 L29.5 25" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>
-        <circle cx="15" cy="16" r="3.2" fill="#38bdf8"/>
-        <circle cx="15" cy="32" r="3.2" fill="#818cf8"/>
-        <circle cx="33" cy="24" r="3.6" fill="#e0f2fe"/>
+        <rect x="2" y="2" width="44" height="44" rx="6" fill="#1668dc"/>
+        <path d="M14 17 L29 24 M14 31 L29 24" stroke="#dbeafe" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="13" cy="17" r="3" fill="#fff"/>
+        <circle cx="13" cy="31" r="3" fill="#fff"/>
+        <circle cx="32" cy="24" r="3.5" fill="#fff"/>
       </svg>
       <h1 class="login-title">云舵 <span>FlowDeck</span></h1>
       <p class="login-sub">云效流水线本地控制台</p>

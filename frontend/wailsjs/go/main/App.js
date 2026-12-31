@@ -14,8 +14,32 @@ export function BatchRun(arg1) {
   return window['go']['main']['App']['BatchRun'](arg1);
 }
 
+export function CancelCommand(arg1) {
+  return window['go']['main']['App']['CancelCommand'](arg1);
+}
+
+export function CheckForUpdate(arg1) {
+  return window['go']['main']['App']['CheckForUpdate'](arg1);
+}
+
 export function ClearCheckAPIKey() {
   return window['go']['main']['App']['ClearCheckAPIKey']();
+}
+
+export function CloseTerminal(arg1) {
+  return window['go']['main']['App']['CloseTerminal'](arg1);
+}
+
+export function DeleteCommand(arg1) {
+  return window['go']['main']['App']['DeleteCommand'](arg1);
+}
+
+export function DownloadAndInstallUpdate() {
+  return window['go']['main']['App']['DownloadAndInstallUpdate']();
+}
+
+export function ExportReport(arg1) {
+  return window['go']['main']['App']['ExportReport'](arg1);
 }
 
 export function GenerateCheckReport(arg1) {
@@ -38,8 +62,16 @@ export function GetPipelineDetail(arg1) {
   return window['go']['main']['App']['GetPipelineDetail'](arg1);
 }
 
+export function GetPipelineRelations(arg1) {
+  return window['go']['main']['App']['GetPipelineRelations'](arg1);
+}
+
 export function GetPipelineTags(arg1) {
   return window['go']['main']['App']['GetPipelineTags'](arg1);
+}
+
+export function GetRepositoryDetail(arg1) {
+  return window['go']['main']['App']['GetRepositoryDetail'](arg1);
 }
 
 export function GetState() {
@@ -52,6 +84,10 @@ export function GetVersion() {
 
 export function ImportCheckConfig(arg1) {
   return window['go']['main']['App']['ImportCheckConfig'](arg1);
+}
+
+export function IsDangerousCommand(arg1) {
+  return window['go']['main']['App']['IsDangerousCommand'](arg1);
 }
 
 export function ListActionableJobs(arg1, arg2) {
@@ -74,8 +110,20 @@ export function ListCheckReports(arg1, arg2) {
   return window['go']['main']['App']['ListCheckReports'](arg1, arg2);
 }
 
+export function ListCommandHistory(arg1) {
+  return window['go']['main']['App']['ListCommandHistory'](arg1);
+}
+
+export function ListCommands() {
+  return window['go']['main']['App']['ListCommands']();
+}
+
 export function ListJobsByAction(arg1, arg2) {
   return window['go']['main']['App']['ListJobsByAction'](arg1, arg2);
+}
+
+export function ListNamespaceTree() {
+  return window['go']['main']['App']['ListNamespaceTree']();
 }
 
 export function ListOrganizations() {
@@ -94,12 +142,28 @@ export function ListPipelines(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListPipelines'](arg1, arg2, arg3);
 }
 
+export function ListRelations(arg1) {
+  return window['go']['main']['App']['ListRelations'](arg1);
+}
+
 export function ListReleases(arg1, arg2) {
   return window['go']['main']['App']['ListReleases'](arg1, arg2);
 }
 
+export function ListRepositories(arg1) {
+  return window['go']['main']['App']['ListRepositories'](arg1);
+}
+
+export function ListRepositoryRefs(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ListRepositoryRefs'](arg1, arg2, arg3);
+}
+
 export function ListRuns(arg1, arg2) {
   return window['go']['main']['App']['ListRuns'](arg1, arg2);
+}
+
+export function ListShells() {
+  return window['go']['main']['App']['ListShells']();
 }
 
 export function ListTagSummaries() {
@@ -122,6 +186,14 @@ export function OpenCheckReportDir(arg1) {
   return window['go']['main']['App']['OpenCheckReportDir'](arg1);
 }
 
+export function OpenTerminal(arg1, arg2) {
+  return window['go']['main']['App']['OpenTerminal'](arg1, arg2);
+}
+
+export function OpenUpdatePage() {
+  return window['go']['main']['App']['OpenUpdatePage']();
+}
+
 export function RefreshAutoTags(arg1) {
   return window['go']['main']['App']['RefreshAutoTags'](arg1);
 }
@@ -134,12 +206,24 @@ export function RemovePipelineTag(arg1, arg2) {
   return window['go']['main']['App']['RemovePipelineTag'](arg1, arg2);
 }
 
+export function RepoWebViewURL(arg1) {
+  return window['go']['main']['App']['RepoWebViewURL'](arg1);
+}
+
+export function ResizeTerminal(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ResizeTerminal'](arg1, arg2, arg3);
+}
+
 export function RestoreAutoTag(arg1, arg2) {
   return window['go']['main']['App']['RestoreAutoTag'](arg1, arg2);
 }
 
 export function RetryLatestFailed(arg1) {
   return window['go']['main']['App']['RetryLatestFailed'](arg1);
+}
+
+export function RunCommand(arg1) {
+  return window['go']['main']['App']['RunCommand'](arg1);
 }
 
 export function RunPipeline(arg1, arg2) {
@@ -154,6 +238,10 @@ export function SaveCheckConfig(arg1) {
   return window['go']['main']['App']['SaveCheckConfig'](arg1);
 }
 
+export function SaveCommand(arg1) {
+  return window['go']['main']['App']['SaveCommand'](arg1);
+}
+
 export function SearchPipelines(arg1) {
   return window['go']['main']['App']['SearchPipelines'](arg1);
 }
@@ -164,6 +252,10 @@ export function SetAllowSkip(arg1) {
 
 export function SetOrganization(arg1, arg2) {
   return window['go']['main']['App']['SetOrganization'](arg1, arg2);
+}
+
+export function SetRepositoryLocalPath(arg1, arg2) {
+  return window['go']['main']['App']['SetRepositoryLocalPath'](arg1, arg2);
 }
 
 export function StopRun(arg1, arg2) {
@@ -182,6 +274,22 @@ export function SyncProdReleases() {
   return window['go']['main']['App']['SyncProdReleases']();
 }
 
+export function SyncRelations(arg1) {
+  return window['go']['main']['App']['SyncRelations'](arg1);
+}
+
 export function SyncReleases(arg1, arg2) {
   return window['go']['main']['App']['SyncReleases'](arg1, arg2);
+}
+
+export function SyncRepositories() {
+  return window['go']['main']['App']['SyncRepositories']();
+}
+
+export function ToggleRepositoryFavorite(arg1, arg2) {
+  return window['go']['main']['App']['ToggleRepositoryFavorite'](arg1, arg2);
+}
+
+export function WriteTerminal(arg1, arg2) {
+  return window['go']['main']['App']['WriteTerminal'](arg1, arg2);
 }

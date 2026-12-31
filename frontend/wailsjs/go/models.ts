@@ -234,6 +234,62 @@ export namespace main {
 	        this.message = source["message"];
 	    }
 	}
+	export class CommandHistory {
+	    id: number;
+	    time: number;
+	    source: string;
+	    command: string;
+	    cwd: string;
+	    exitCode: number;
+	    durationMs: number;
+	    truncated: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new CommandHistory(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.time = source["time"];
+	        this.source = source["source"];
+	        this.command = source["command"];
+	        this.cwd = source["cwd"];
+	        this.exitCode = source["exitCode"];
+	        this.durationMs = source["durationMs"];
+	        this.truncated = source["truncated"];
+	    }
+	}
+	export class ExportReportRequest {
+	    type: string;
+	    format: string;
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportReportRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.format = source["format"];
+	        this.path = source["path"];
+	    }
+	}
+	export class ExportResult {
+	    path: string;
+	    rows: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.rows = source["rows"];
+	    }
+	}
 	export class JobActionItem {
 	    pipelineId: number;
 	    runId: number;
@@ -276,6 +332,80 @@ export namespace main {
 	        this.action = source["action"];
 	        this.items = this.convertValues(source["items"], JobActionItem);
 	        this.comment = source["comment"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class LocalCommand {
+	    id: string;
+	    name: string;
+	    command: string;
+	    cwd: string;
+	    envJson: string;
+	    shortcut: string;
+	    confirm: boolean;
+	    showInRun: boolean;
+	    createdAt: number;
+	    updatedAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LocalCommand(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.command = source["command"];
+	        this.cwd = source["cwd"];
+	        this.envJson = source["envJson"];
+	        this.shortcut = source["shortcut"];
+	        this.confirm = source["confirm"];
+	        this.showInRun = source["showInRun"];
+	        this.createdAt = source["createdAt"];
+	        this.updatedAt = source["updatedAt"];
+	    }
+	}
+	export class NamespaceNode {
+	    groupId: number;
+	    parentId: number;
+	    name: string;
+	    path: string;
+	    fullPath: string;
+	    visibility: string;
+	    count: number;
+	    children?: NamespaceNode[];
+	
+	    static createFrom(source: any = {}) {
+	        return new NamespaceNode(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.groupId = source["groupId"];
+	        this.parentId = source["parentId"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.fullPath = source["fullPath"];
+	        this.visibility = source["visibility"];
+	        this.count = source["count"];
+	        this.children = this.convertValues(source["children"], NamespaceNode);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -432,6 +562,150 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class RelationEdge {
+	    from: number;
+	    to: number;
+	    type: string;
+	    confidence: string;
+	    evidence: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RelationEdge(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.type = source["type"];
+	        this.confidence = source["confidence"];
+	        this.evidence = source["evidence"];
+	    }
+	}
+	export class RelationDetailView {
+	    pipelineId: number;
+	    upstream: RelationEdge[];
+	    downstream: RelationEdge[];
+	    cycle: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RelationDetailView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pipelineId = source["pipelineId"];
+	        this.upstream = this.convertValues(source["upstream"], RelationEdge);
+	        this.downstream = this.convertValues(source["downstream"], RelationEdge);
+	        this.cycle = source["cycle"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class RelationFilter {
+	    pipelineId: number;
+	    relationType: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RelationFilter(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pipelineId = source["pipelineId"];
+	        this.relationType = source["relationType"];
+	    }
+	}
+	export class RelationNode {
+	    pipelineId: number;
+	    name: string;
+	    upstream: number;
+	    downstream: number;
+	    cycle: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new RelationNode(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pipelineId = source["pipelineId"];
+	        this.name = source["name"];
+	        this.upstream = source["upstream"];
+	        this.downstream = source["downstream"];
+	        this.cycle = source["cycle"];
+	    }
+	}
+	export class RelationGraph {
+	    nodes: RelationNode[];
+	    edges: RelationEdge[];
+	    cycles: number[][];
+	
+	    static createFrom(source: any = {}) {
+	        return new RelationGraph(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.nodes = this.convertValues(source["nodes"], RelationNode);
+	        this.edges = this.convertValues(source["edges"], RelationEdge);
+	        this.cycles = source["cycles"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class RelationSyncResult {
+	    pipelines: number;
+	    relations: number;
+	    links: number;
+	    errors: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RelationSyncResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pipelines = source["pipelines"];
+	        this.relations = source["relations"];
+	        this.links = source["links"];
+	        this.errors = source["errors"];
+	    }
+	}
 	export class ReleasePage {
 	    items: store.ReleaseRecord[];
 	    page: number;
@@ -465,6 +739,177 @@ export namespace main {
 		    }
 		    return a;
 		}
+	}
+	export class RepoPipelineLink {
+	    pipelineId: number;
+	    name: string;
+	    relationType: string;
+	    sign: string;
+	    branch: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RepoPipelineLink(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pipelineId = source["pipelineId"];
+	        this.name = source["name"];
+	        this.relationType = source["relationType"];
+	        this.sign = source["sign"];
+	        this.branch = source["branch"];
+	    }
+	}
+	export class RepoDetailView {
+	    repo: store.RepositoryRecord;
+	    pipelines: RepoPipelineLink[];
+	
+	    static createFrom(source: any = {}) {
+	        return new RepoDetailView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repo = this.convertValues(source["repo"], store.RepositoryRecord);
+	        this.pipelines = this.convertValues(source["pipelines"], RepoPipelineLink);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class RepoFilter {
+	    keyword: string;
+	    nav: string;
+	    groupId: number;
+	    sort: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RepoFilter(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.keyword = source["keyword"];
+	        this.nav = source["nav"];
+	        this.groupId = source["groupId"];
+	        this.sort = source["sort"];
+	    }
+	}
+	export class RepoListResult {
+	    items: store.RepositoryRecord[];
+	    counts: Record<string, number>;
+	    relCounts: Record<number, number>;
+	
+	    static createFrom(source: any = {}) {
+	        return new RepoListResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], store.RepositoryRecord);
+	        this.counts = source["counts"];
+	        this.relCounts = source["relCounts"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class RepoSyncResult {
+	    repositories: number;
+	    groups: number;
+	    errors: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RepoSyncResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repositories = source["repositories"];
+	        this.groups = source["groups"];
+	        this.errors = source["errors"];
+	    }
+	}
+	export class RunCommandRequest {
+	    commandId: string;
+	    command: string;
+	    cwd: string;
+	    env: Record<string, string>;
+	    variables: Record<string, string>;
+	    confirmDangerous: boolean;
+	    timeout: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RunCommandRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.commandId = source["commandId"];
+	        this.command = source["command"];
+	        this.cwd = source["cwd"];
+	        this.env = source["env"];
+	        this.variables = source["variables"];
+	        this.confirmDangerous = source["confirmDangerous"];
+	        this.timeout = source["timeout"];
+	    }
+	}
+	export class RunCommandResult {
+	    runId: string;
+	    command: string;
+	    cwd: string;
+	    dangerous: boolean;
+	    requiresConfirm: boolean;
+	    exitCode: number;
+	    durationMs: number;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RunCommandResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.runId = source["runId"];
+	        this.command = source["command"];
+	        this.cwd = source["cwd"];
+	        this.dangerous = source["dangerous"];
+	        this.requiresConfirm = source["requiresConfirm"];
+	        this.exitCode = source["exitCode"];
+	        this.durationMs = source["durationMs"];
+	        this.error = source["error"];
+	    }
 	}
 	export class RunParamsView {
 	    hasRun: boolean;
@@ -535,6 +980,52 @@ export namespace main {
 	        this.groups = source["groups"];
 	        this.syncedAt = source["syncedAt"];
 	        this.message = source["message"];
+	    }
+	}
+	export class TerminalSession {
+	    id: string;
+	    shell: string;
+	    cwd: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TerminalSession(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.shell = source["shell"];
+	        this.cwd = source["cwd"];
+	    }
+	}
+	export class UpdateInfo {
+	    currentVersion: string;
+	    latestVersion: string;
+	    releaseNotes: string;
+	    htmlUrl: string;
+	    assetName: string;
+	    assetUrl: string;
+	    assetSize: number;
+	    hasUpdate: boolean;
+	    isDev: boolean;
+	    canSelfUpdate: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.currentVersion = source["currentVersion"];
+	        this.latestVersion = source["latestVersion"];
+	        this.releaseNotes = source["releaseNotes"];
+	        this.htmlUrl = source["htmlUrl"];
+	        this.assetName = source["assetName"];
+	        this.assetUrl = source["assetUrl"];
+	        this.assetSize = source["assetSize"];
+	        this.hasUpdate = source["hasUpdate"];
+	        this.isDev = source["isDev"];
+	        this.canSelfUpdate = source["canSelfUpdate"];
 	    }
 	}
 
@@ -963,6 +1454,46 @@ export namespace store {
 	        this.fetchedAt = source["fetchedAt"];
 	    }
 	}
+	export class RepositoryRecord {
+	    repoId: number;
+	    name: string;
+	    path: string;
+	    httpUrl: string;
+	    sshUrl: string;
+	    webUrl: string;
+	    defaultBranch: string;
+	    visibility: string;
+	    accessLevel: number;
+	    archived: boolean;
+	    lastActivityAt: number;
+	    namespaceId: number;
+	    localPath: string;
+	    fav: boolean;
+	    syncedAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RepositoryRecord(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.repoId = source["repoId"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.httpUrl = source["httpUrl"];
+	        this.sshUrl = source["sshUrl"];
+	        this.webUrl = source["webUrl"];
+	        this.defaultBranch = source["defaultBranch"];
+	        this.visibility = source["visibility"];
+	        this.accessLevel = source["accessLevel"];
+	        this.archived = source["archived"];
+	        this.lastActivityAt = source["lastActivityAt"];
+	        this.namespaceId = source["namespaceId"];
+	        this.localPath = source["localPath"];
+	        this.fav = source["fav"];
+	        this.syncedAt = source["syncedAt"];
+	    }
+	}
 	export class RunRecord {
 	    pipelineId: number;
 	    pipelineRunId: number;
@@ -989,6 +1520,27 @@ export namespace store {
 	        this.creatorAccountId = source["creatorAccountId"];
 	        this.branch = source["branch"];
 	        this.commitId = source["commitId"];
+	    }
+	}
+
+}
+
+export namespace terminal {
+	
+	export class ShellInfo {
+	    id: string;
+	    name: string;
+	    path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ShellInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
 	    }
 	}
 
@@ -1067,6 +1619,20 @@ export namespace yunxiao {
 		    }
 		    return a;
 		}
+	}
+	export class Ref {
+	    name: string;
+	    commit: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Ref(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.commit = source["commit"];
+	    }
 	}
 	export class RunParam {
 	    key: string;

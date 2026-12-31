@@ -9,9 +9,20 @@ import {
   ListWaitingValidations, GetAllowSkip, SetAllowSkip,
   GetCheckConfig, SaveCheckConfig, ImportCheckConfig, SaveCheckAPIKey, ClearCheckAPIKey,
   GenerateCheckReport, ListCheckReports, OpenCheckReportDir,
+  SyncRepositories, SyncRelations, ListRelations,
+  GetVersion, CheckForUpdate, DownloadAndInstallUpdate, OpenUpdatePage, ListCommands,
 } from '../../wailsjs/go/main/App'
+import { EventsOn } from '../../wailsjs/runtime/runtime'
 import type { main } from '../../wailsjs/go/models'
 import { errText, formatTime } from '../utils'
+import ConsoleSidebar from './ConsoleSidebar.vue'
+import CommandPalette from './CommandPalette.vue'
+import ReposView from './ReposView.vue'
+import RelationDrawer from './RelationDrawer.vue'
+import ExportDialog from './ExportDialog.vue'
+import ToolWindow from './ToolWindow.vue'
+import UpdateDialog from './UpdateDialog.vue'
+import type { PaletteCommand, ShortcutGroup } from './CommandPalette.vue'
 
 const props = defineProps<{ state: main.AppState }>()
 const emit = defineEmits<{ (e: 'state-changed'): void; (e: 'logged-out'): void }>()
@@ -118,11 +129,122 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 const ACTION_NAMES: Record<string, string> = { retry: '重试', skip: '跳过', stop: '终止', pass: '通过', refuse: '拒绝' }
 const ACTION_DANGER = ['skip', 'refuse']
+const QUICK_FILTERS = [
+  { id: 'running', label: '运行中' },
+  { id: 'waiting', label: '等待中' },
+  { id: 'failed', label: '失败' },
+  { id: 'fav', label: '收藏' },
+  { id: 'grouped', label: '有分组' },
+]
+type ViewMode = 'list' | 'group' | 'service'
+type NavKind = 'all' | 'fav' | 'recent' | 'waiting' | 'group' | 'tag'
+const viewMode = ref<ViewMode>('list')
+const nav = ref<NavKind>('all')
+const navValue = ref('')
+const quick = ref('')
+const sidebarOpen = ref(true)
+const paletteOpen = ref(false)
+const helpOpen = ref(false)
+const menuOpen = ref('')
+const domain = ref<'pipelines' | 'repos'>('pipelines')
+const relationOpen = ref(false)
+const relationPipe = ref<PipeInfo | null>(null)
+const relGraph = ref<main.RelationGraph | null>(null)
+const relationLoading = ref(false)
+const exportOpen = ref(false)
 
-const filtered = computed(() => {
-  if (activeTag.value) return pipelines.value.filter(p => (tagsMap[p.pipelineId] || []).some(t => t.tag === activeTag.value && t.state === 'active'))
-  return pipelines.value
+const tool = ref<InstanceType<typeof ToolWindow> | null>(null)
+const toolOpen = ref(localStorage.getItem('flowdeck.toolOpen') === '1')
+const toolTab = ref<'terminal' | 'run'>(localStorage.getItem('flowdeck.toolTab') === 'run' ? 'run' : 'terminal')
+const toolHeight = ref(Number(localStorage.getItem('flowdeck.toolHeight')) || 220)
+const toolMax = ref(localStorage.getItem('flowdeck.toolMax') === '1')
+const toolCwd = ref(localStorage.getItem('flowdeck.toolCwd') || '')
+const templates = ref<main.LocalCommand[]>([])
+const version = ref('')
+const updateOpen = ref(false)
+const updateInfo = ref<main.UpdateInfo | null>(null)
+const updateChecking = ref(false)
+const updateDownloading = ref(false)
+const updatePercent = ref(0)
+const updateError = ref('')
+let unsubUpdateAvailable: (() => void) | null = null
+let unsubUpdateProgress: (() => void) | null = null
+
+const selectedPipe = computed(() => pipelines.value.find(p => p.pipelineId === selected.value[0]) || null)
+const toolVariables = computed<Record<string, string>>(() => ({
+  PIPELINE_ID: selectedPipe.value ? String(selectedPipe.value.pipelineId) : '',
+  PIPELINE_NAME: selectedPipe.value?.name || '',
+  RUN_ID: selectedPipe.value && latest[selectedPipe.value.pipelineId] ? String(latest[selectedPipe.value.pipelineId].pipelineRunId) : '',
+  BRANCH: selectedPipe.value ? (latest[selectedPipe.value.pipelineId]?.branch || '') : '',
+  REPO_PATH: toolCwd.value,
+  WORKSPACE: toolCwd.value,
+  SELECTION: selected.value.join(','),
+}))
+watch([toolOpen, toolTab, toolHeight, toolMax, toolCwd], () => {
+  try {
+    localStorage.setItem('flowdeck.toolOpen', toolOpen.value ? '1' : '0')
+    localStorage.setItem('flowdeck.toolTab', toolTab.value)
+    localStorage.setItem('flowdeck.toolHeight', String(toolHeight.value))
+    localStorage.setItem('flowdeck.toolMax', toolMax.value ? '1' : '0')
+    localStorage.setItem('flowdeck.toolCwd', toolCwd.value)
+  } catch { /* ignore */ }
 })
+async function loadTemplates() {
+  try { templates.value = (await ListCommands()) || [] } catch { templates.value = [] }
+}
+async function checkUpdateManual() {
+  updateOpen.value = true; updateChecking.value = true; updateError.value = ''
+  try { updateInfo.value = await CheckForUpdate(true) }
+  catch (e) { updateError.value = errText(e) }
+  finally { updateChecking.value = false }
+}
+async function downloadUpdate() {
+  if (updateDownloading.value) return
+  updateDownloading.value = true; updateError.value = ''; updatePercent.value = 0
+  try { await DownloadAndInstallUpdate() }
+  catch (e) { updateError.value = errText(e) }
+  finally { updateDownloading.value = false }
+}
+async function openUpdatePage() { await OpenUpdatePage() }
+
+function loadLocalIds(key: string): number[] {
+  try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [] } catch { return [] }
+}
+function saveLocalIds(key: string, ids: number[]) { try { localStorage.setItem(key, JSON.stringify(ids)) } catch { /* ignore */ } }
+const favIds = ref<number[]>(loadLocalIds('flowdeck.favs'))
+const recentIds = ref<number[]>(loadLocalIds('flowdeck.recent'))
+function toggleFav(id: number) {
+  favIds.value = favIds.value.includes(id) ? favIds.value.filter(x => x !== id) : [id, ...favIds.value]
+  saveLocalIds('flowdeck.favs', favIds.value)
+}
+function markRecent(id: number) {
+  recentIds.value = [id, ...recentIds.value.filter(x => x !== id)].slice(0, 30)
+  saveLocalIds('flowdeck.recent', recentIds.value)
+}
+function matchQuick(p: PipeInfo): boolean {
+  const st = latest[p.pipelineId]?.status
+  switch (quick.value) {
+    case 'running': return st === 'RUNNING'
+    case 'waiting': return st === 'WAITING'
+    case 'failed': return st === 'FAIL'
+    case 'fav': return favIds.value.includes(p.pipelineId)
+    case 'grouped': return !!p.groupName
+    default: return true
+  }
+}
+function hasTag(p: PipeInfo, tag: string): boolean {
+  return (tagsMap[p.pipelineId] || []).some(t => t.tag === tag && t.state === 'active')
+}
+
+const filtered = computed(() => pipelines.value.filter(p => {
+  if (nav.value === 'fav' && !favIds.value.includes(p.pipelineId)) return false
+  if (nav.value === 'recent' && !recentIds.value.includes(p.pipelineId)) return false
+  if (nav.value === 'waiting' && latest[p.pipelineId]?.status !== 'WAITING') return false
+  if (nav.value === 'group' && p.groupName !== navValue.value) return false
+  if (nav.value === 'tag' && !hasTag(p, navValue.value)) return false
+  if (activeTag.value && !hasTag(p, activeTag.value)) return false
+  return matchQuick(p)
+}))
 function hlParts(name: string, id: number): { text: string; hl: boolean }[] {
   const chars = Array.from(name)
   const ranges = hlRanges[id] || []
@@ -142,6 +264,141 @@ const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / 
 const pageItems = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
 const allChecked = computed(() => pageItems.value.length > 0 && pageItems.value.every(p => selected.value.includes(p.pipelineId)))
 const selectedActive = computed(() => selected.value.map(id => ({ id, run: latest[id] })).filter(x => x.run && ACTIVE.includes(x.run.status)))
+const sidebarCounts = computed(() => {
+  const groups: Record<string, number> = {}
+  pipelines.value.forEach(p => { if (p.groupName) groups[p.groupName] = (groups[p.groupName] || 0) + 1 })
+  return {
+    all: pipelines.value.length,
+    fav: pipelines.value.filter(p => favIds.value.includes(p.pipelineId)).length,
+    recent: pipelines.value.filter(p => recentIds.value.includes(p.pipelineId)).length,
+    waiting: pipelines.value.filter(p => latest[p.pipelineId]?.status === 'WAITING').length,
+    groups,
+  }
+})
+const groupBlocks = computed(() => {
+  const m = new Map<string, PipeInfo[]>()
+  pageItems.value.forEach(p => { const g = p.groupName || '未分组'; if (!m.has(g)) m.set(g, []); m.get(g)!.push(p) })
+  return Array.from(m, ([name, items]) => ({ name, items }))
+})
+function serviceOf(p: PipeInfo): string { return p.name.replace(/-(prod|staging|test|dev|smoke)$/i, '') }
+const serviceBlocks = computed(() => {
+  const m = new Map<string, PipeInfo[]>()
+  pageItems.value.forEach(p => { const s = serviceOf(p); if (!m.has(s)) m.set(s, []); m.get(s)!.push(p) })
+  return Array.from(m, ([name, items]) => ({ name, items }))
+})
+function onNav(value: string) {
+  const i = value.indexOf(':')
+  nav.value = (i < 0 ? value : value.slice(0, i)) as NavKind
+  navValue.value = i < 0 ? '' : value.slice(i + 1)
+  activeTag.value = ''; quick.value = ''; page.value = 1; selected.value = []
+  void refreshLatestForPage()
+}
+function onRowClick(p: PipeInfo) { toggleOne(p.pipelineId); markRecent(p.pipelineId) }
+function resetFilters() {
+  nav.value = 'all'; navValue.value = ''; activeTag.value = ''; quick.value = ''
+  void clearSearch()
+}
+async function openWaiting() {
+  actionOpen.value = true; actionType.value = 'pass'; actionItems.value = []
+  actionConfirm.value = false; actionComment.value = ''; actionError.value = ''; actionResult.value = null
+  actionLoading.value = true
+  try { actionItems.value = (await ListWaitingValidations(100)) as unknown as ActionableJobView[] }
+  catch (e) { actionError.value = errText(e) } finally { actionLoading.value = false }
+}
+function runSelected() {
+  const p = pipelines.value.find(x => x.pipelineId === selected.value[0]) || pageItems.value[0]
+  if (!p) { toast('无可用流水线'); return }
+  if (p.denied) { toast('无权限'); return }
+  void openRun(p)
+}
+async function loadRelations() {
+  try { relGraph.value = (await ListRelations({} as main.RelationFilter)) || null }
+  catch { relGraph.value = null }
+}
+function relSummary(id: number): string {
+  const node = (relGraph.value?.nodes || []).find(n => n.pipelineId === id)
+  if (!node) return ''
+  const parts: string[] = []
+  if (node.upstream) parts.push('上' + node.upstream)
+  if (node.downstream) parts.push('下' + node.downstream)
+  if (node.cycle) parts.push('环')
+  return parts.join(' ')
+}
+async function openRelation(p: PipeInfo) {
+  relationPipe.value = p; relationOpen.value = true; relationLoading.value = true
+  await loadRelations()
+  relationLoading.value = false
+}
+async function syncAllRelations() {
+  relationLoading.value = true
+  try {
+    const res = await SyncRelations([])
+    await loadRelations()
+    toast('已同步 ' + res.relations + ' 条关系')
+  } catch (e) { error.value = errText(e) } finally { relationLoading.value = false }
+}
+async function syncAllRepos() {
+  try { const res = await SyncRepositories(); toast('已同步 ' + res.repositories + ' 个代码仓') }
+  catch (e) { error.value = errText(e) }
+}
+function onRepoOpenPipeline(id: number) {
+  domain.value = 'pipelines'
+  const p = pipelines.value.find(x => x.pipelineId === id)
+  if (p) { markRecent(p.pipelineId); void openRun(p) }
+  else toast('未找到关联流水线')
+}
+function onRelationSelect(id: number) {
+  relationOpen.value = false; domain.value = 'pipelines'
+  const p = pipelines.value.find(x => x.pipelineId === id)
+  if (p) { markRecent(p.pipelineId); void openParams(p) }
+  else toast('未找到流水线')
+}
+interface CmdDef { id: string; label: string; category: string; hint?: string; run: () => void }
+const commandDefs = computed<CmdDef[]>(() => [
+  { id: 'refresh', label: '刷新', category: '动作', run: () => void reload() },
+  { id: 'sync', label: '同步', category: '动作', run: () => void doSync(false) },
+  { id: 'waiting', label: '待审批', category: '动作', run: () => { onNav('waiting'); void openWaiting() } },
+  { id: 'summary', label: '提交总结', category: '动作', run: openCheck },
+  { id: 'clear', label: '清除筛选', category: '动作', run: resetFilters },
+  { id: 'run-selected', label: '运行所选', category: '运行', hint: selected.value.length ? '已选 ' + selected.value.length : '当前第一条', run: runSelected },
+  { id: 'view-list', label: '列表', category: '视图', run: () => { viewMode.value = 'list' } },
+  { id: 'view-group', label: '分组', category: '视图', run: () => { viewMode.value = 'group' } },
+  { id: 'view-service', label: '服务', category: '视图', run: () => { viewMode.value = 'service' } },
+  { id: 'sidebar', label: sidebarOpen.value ? '隐藏侧栏' : '显示侧栏', category: '视图', run: () => { sidebarOpen.value = !sidebarOpen.value } },
+  { id: 'palette', label: '命令面板', category: '工具', hint: 'Ctrl+Shift+A', run: () => { paletteOpen.value = true } },
+  { id: 'shortcuts', label: '快捷键参考', category: '帮助', run: () => { helpOpen.value = true } },
+  { id: 'domain-pipelines', label: '流水线', category: '导航', run: () => { domain.value = 'pipelines' } },
+  { id: 'domain-repos', label: '代码仓', category: '导航', run: () => { domain.value = 'repos' } },
+  { id: 'sync-repos', label: '同步代码仓', category: '动作', run: () => { domain.value = 'repos'; void syncAllRepos() } },
+  { id: 'sync-relations', label: '同步关系', category: '动作', run: () => void syncAllRelations() },
+  { id: 'relations', label: '调用关系', category: '工具', run: () => { const p = pipelines.value.find(x => x.pipelineId === selected.value[0]) || pageItems.value[0]; if (p) void openRelation(p); else toast('无可用流水线') } },
+  { id: 'export-report', label: '导出报表', category: '工具', run: () => { exportOpen.value = true } },
+  { id: 'toggle-terminal', label: '终端', category: '视图', hint: 'Alt+F12', run: () => { toolOpen.value = true; toolTab.value = 'terminal' } },
+  { id: 'toggle-run', label: '运行输出', category: '视图', hint: 'Alt+4', run: () => { toolOpen.value = true; toolTab.value = 'run' } },
+  { id: 'new-terminal', label: '新建终端', category: '终端', hint: 'Ctrl+Shift+T', run: () => { toolOpen.value = true; toolTab.value = 'terminal'; void tool.value?.newTerminal() } },
+  { id: 'quick-command', label: '快捷命令…', category: '工具', run: () => { toolOpen.value = true; toolTab.value = 'run' } },
+  { id: 'check-update', label: '检查更新…', category: '帮助', run: () => void checkUpdateManual() },
+  { id: 'logout', label: '退出', category: '动作', run: () => void doLogout() },
+  ...templates.value.map(t => ({ id: 'cmd:' + t.id, label: t.name, category: '快捷命令', run: () => void tool.value?.runTemplate(t as any) })),
+  ...pageItems.value.slice(0, 30).map(p => ({ id: 'pipe:' + p.pipelineId, label: p.name, category: '流水线', hint: p.envName || undefined, run: () => { markRecent(p.pipelineId); void openParams(p) } })),
+])
+const paletteCommands = computed<PaletteCommand[]>(() => commandDefs.value.map(({ id, label, category, hint }) => ({ id, label, category, hint })))
+const menus = computed(() => [
+  { name: '视图', ids: ['view-list', 'view-group', 'view-service', 'domain-pipelines', 'domain-repos', 'sidebar', 'toggle-terminal', 'toggle-run'] },
+  { name: '运行', ids: ['run-selected', 'waiting'] },
+  { name: '工具', ids: ['refresh', 'sync', 'sync-repos', 'sync-relations', 'relations', 'export-report', 'summary', 'quick-command', 'palette'] },
+  { name: '终端', ids: ['new-terminal', 'toggle-terminal', 'toggle-run'] },
+  { name: '帮助', ids: ['shortcuts', 'check-update'] },
+])
+const shortcutGroups: ShortcutGroup[] = [
+  { name: '全局', items: [{ label: '命令面板', key: 'Ctrl+Shift+A' }, { label: '搜索', key: 'Ctrl+F' }] },
+  { name: '视图与工具窗口', items: [{ label: '显示 / 隐藏终端', key: 'Alt+F12' }, { label: '显示 / 隐藏运行输出', key: 'Alt+4' }, { label: '新建终端', key: 'Ctrl+Shift+T' }] },
+  { name: '命令面板', items: [{ label: '上一项 / 下一项', key: '↑ / ↓' }, { label: '执行', key: 'Enter' }, { label: '关闭', key: 'Esc' }] },
+]
+function runCommand(id: string) {
+  paletteOpen.value = false; menuOpen.value = ''
+  commandDefs.value.find(c => c.id === id)?.run()
+}
 
 function statusOf(id: number): { text: string; cls: string } {
   const r = latest[id]
@@ -193,7 +450,7 @@ async function refreshPageTags(ids: number[]) {
 async function loadTagsFor(id: number) {
   try { tagList.value = (await GetPipelineTags(id)) as unknown as TagView[] } catch { tagList.value = [] }
 }
-function tagClick(tag: string) { activeTag.value = activeTag.value === tag ? '' : tag; page.value = 1; selected.value = [] }
+function tagClick(tag: string) { nav.value = 'all'; navValue.value = ''; activeTag.value = activeTag.value === tag ? '' : tag; page.value = 1; selected.value = [] }
 async function openTag(p: PipeInfo) {
   tagOpen.value = true; tagPipe.value = p; newTag.value = ''; tagError.value = ''
   await loadTagsFor(p.pipelineId)
@@ -295,12 +552,27 @@ watch([keyword, searchMode, regexFullText], () => {
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => { void submitSearch() }, 200)
 })
-function focusSearch(ev: KeyboardEvent) {
+function onGlobalKey(ev: KeyboardEvent) {
+  if (ev.ctrlKey && ev.shiftKey && (ev.key === 'A' || ev.key === 'a')) {
+    ev.preventDefault(); paletteOpen.value = !paletteOpen.value; menuOpen.value = ''; return
+  }
+  if (ev.altKey && ev.key === 'F12') {
+    ev.preventDefault(); toolTab.value = 'terminal'; toolOpen.value = !toolOpen.value; return
+  }
+  if (ev.altKey && (ev.key === '4' || ev.code === 'Digit4')) {
+    ev.preventDefault(); toolTab.value = 'run'; toolOpen.value = !toolOpen.value; return
+  }
+  if (ev.ctrlKey && ev.shiftKey && (ev.key === 'T' || ev.key === 't')) {
+    ev.preventDefault(); toolOpen.value = true; toolTab.value = 'terminal'; void tool.value?.newTerminal(); return
+  }
   if (ev.ctrlKey && !ev.shiftKey && !ev.altKey && (ev.key === 'f' || ev.key === 'F')) {
     ev.preventDefault()
     const el = document.getElementById('pipe-search') as HTMLInputElement | null
     el?.focus()
   }
+}
+function onDocClick(ev: MouseEvent) {
+  if (menuOpen.value && !(ev.target as HTMLElement | null)?.closest?.('.menubar')) menuOpen.value = ''
 }
 function goPage(p: number) { page.value = Math.min(totalPages.value, Math.max(1, p)); selected.value = []; void refreshLatestForPage() }
 function toggleOne(id: number) { selected.value = selected.value.includes(id) ? selected.value.filter(x => x !== id) : [...selected.value, id] }
@@ -321,6 +593,7 @@ async function doLogout() {
   try { await Logout(); emit('logged-out') } catch (e) { error.value = errText(e) } finally { loggingOut.value = false }
 }
 async function openParams(p: PipeInfo) {
+  markRecent(p.pipelineId)
   paramsOpen.value = true; paramsPipe.value = p; paramsData.value = null; paramsLoading.value = true; paramsError.value = ''
   try {
     const d = await GetLatestRun(p.pipelineId, true) as unknown as LatestInfo
@@ -358,6 +631,7 @@ function combosOf(): { values: Record<string, string>[]; empty: string[] } {
 }
 const comboInfo = computed(() => combosOf())
 async function openRun(p: PipeInfo) {
+  markRecent(p.pipelineId)
   runOpen.value = true; runPipe.value = p; detail.value = null; runError.value = ''; runResults.value = null; runComment.value = ''; runBranch.value = 'master'; runLoading.value = true
   Object.keys(runValues).forEach(k => delete runValues[k]); Object.keys(runTexts).forEach(k => delete runTexts[k])
   try {
@@ -509,15 +783,25 @@ function toast(msg: string) {
   if (el) { el.textContent = msg; el.classList.add('show'); window.setTimeout(() => el.classList.remove('show'), 2200) }
 }
 onMounted(async () => {
-  void loadOrgs(); void loadAllowSkip()
-  window.addEventListener('keydown', focusSearch)
+  void loadOrgs(); void loadAllowSkip(); void loadRelations(); void loadTemplates()
+  void GetVersion().then(v => { version.value = v }).catch(() => {})
+  unsubUpdateAvailable = EventsOn('updater:available', (info: main.UpdateInfo) => {
+    updateInfo.value = info; updateOpen.value = true
+  })
+  unsubUpdateProgress = EventsOn('updater:progress', (p: { percent: number }) => {
+    updatePercent.value = p?.percent || 0
+  })
+  window.addEventListener('keydown', onGlobalKey)
+  window.addEventListener('click', onDocClick)
   if (!props.state.orgId) return
   await loadCached()
   if (!pipelines.value.length) await doSync(true)
   else void refreshLatestForPage()
 })
 onUnmounted(() => {
-  window.removeEventListener('keydown', focusSearch)
+  window.removeEventListener('keydown', onGlobalKey)
+  window.removeEventListener('click', onDocClick)
+  unsubUpdateAvailable?.(); unsubUpdateProgress?.()
   if (searchTimer) clearTimeout(searchTimer)
 })
 </script>
@@ -526,8 +810,12 @@ onUnmounted(() => {
   <div class="console">
     <header class="topbar">
       <div class="brand">
-        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="fd-hdr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="12" fill="url(#fd-hdr)" opacity="0.16"/><rect x="2.5" y="2.5" width="43" height="43" rx="11.5" fill="none" stroke="url(#fd-hdr)" stroke-opacity="0.65"/><path d="M18 16 L29.5 23 M18 32 L29.5 25" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="16" r="3.2" fill="#38bdf8"/><circle cx="15" cy="32" r="3.2" fill="#818cf8"/><circle cx="33" cy="24" r="3.6" fill="#e0f2fe"/></svg>
+        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="6" fill="#1668dc"/><path d="M14 17 L29 24 M14 31 L29 24" stroke="#dbeafe" stroke-width="2" stroke-linecap="round"/><circle cx="13" cy="17" r="3" fill="#fff"/><circle cx="13" cy="31" r="3" fill="#fff"/><circle cx="32" cy="24" r="3.5" fill="#fff"/></svg>
         <div class="brand-text"><strong>云舵</strong><span>FLOWDECK</span></div>
+      </div>
+      <div class="seg domain-seg">
+        <button :class="{ on: domain === 'pipelines' }" @click="domain = 'pipelines'">流水线</button>
+        <button :class="{ on: domain === 'repos' }" @click="domain = 'repos'">代码仓</button>
       </div>
       <div class="topbar-right">
         <label class="org-picker"><span class="org-label">组织</span>
@@ -539,21 +827,49 @@ onUnmounted(() => {
         <button class="btn btn-ghost btn-sm" :disabled="syncing || !props.state.orgId" @click="doSync(false)">{{ syncing ? '同步中…' : '同步' }}</button>
         <button class="btn btn-ghost btn-sm" :disabled="loading || loadingLatest" @click="reload">刷新</button>
         <button class="btn btn-ghost btn-sm" @click="openCheck">总结</button>
+        <button class="btn btn-ghost btn-sm" @click="exportOpen = true">导出</button>
+        <button class="btn btn-ghost btn-sm" title="命令面板 (Ctrl+Shift+A)" @click="paletteOpen = true">⌕ 命令</button>
+        <button class="btn btn-ghost btn-sm version-btn" title="检查更新" @click="checkUpdateManual">{{ version || 'v0' }}<span v-if="updateInfo?.hasUpdate" class="upd-dot"> · 有更新</span></button>
         <button class="btn btn-ghost btn-sm" :disabled="loggingOut" @click="doLogout">退出</button>
       </div>
     </header>
+    <nav class="menubar">
+      <div v-for="m in menus" :key="m.name" class="menu-root">
+        <button class="menu-title" :class="{ open: menuOpen === m.name }" @click="menuOpen = menuOpen === m.name ? '' : m.name">{{ m.name }}</button>
+        <div v-if="menuOpen === m.name" class="menu-drop">
+          <button v-for="id in m.ids" :key="id" class="menu-item" @click="runCommand(id)">
+            <span class="mi-label">{{ commandDefs.find(c => c.id === id)?.label }}</span>
+            <span v-if="commandDefs.find(c => c.id === id)?.hint" class="mi-hint">{{ commandDefs.find(c => c.id === id)?.hint }}</span>
+          </button>
+        </div>
+      </div>
+    </nav>
 
+    <ReposView v-if="domain === 'repos'" @open-pipeline="onRepoOpenPipeline" @toast="toast" />
+    <div v-else class="workspace" :class="{ 'hide-sidebar': !sidebarOpen }">
+    <ConsoleSidebar v-if="sidebarOpen" :nav="nav" :tag="navValue" :counts="sidebarCounts" :tags="tagSummaries" @nav="onNav" />
     <main class="content">
       <div v-if="error" class="alert-error">{{ error }}<button class="btn btn-xs" @click="reload">重试</button></div>
       <section class="panel">
         <div class="panel-head">
           <div><h2 class="panel-title">流水线 <span class="cnt">{{ filtered.length }}</span></h2></div>
           <form class="search" @submit.prevent="submitSearch">
+            <button type="button" class="btn btn-sm btn-ghost" title="显示/隐藏侧栏" @click="sidebarOpen = !sidebarOpen">☰</button>
             <button type="button" class="btn btn-sm" :class="{ 'btn-primary': searchMode === 'regex' }" title="切换正则模式" @click="searchMode = searchMode === 'regex' ? 'fuzzy' : 'regex'">.*</button>
             <input id="pipe-search" v-model="keyword" class="input" :placeholder="searchMode === 'regex' ? '/pattern/' : '搜索 如 order prod'" />
             <button class="btn btn-sm" type="submit">搜索</button>
             <button v-if="keyword || appliedKeyword" class="btn btn-sm btn-ghost" type="button" @click="clearSearch">清除</button>
           </form>
+        </div>
+        <div class="toolbar">
+          <div class="chips">
+            <button v-for="q in QUICK_FILTERS" :key="q.id" class="chip" :class="{ on: quick === q.id }" @click="quick = quick === q.id ? '' : q.id; page = 1">{{ q.label }}</button>
+          </div>
+          <div class="seg">
+            <button :class="{ on: viewMode === 'list' }" @click="viewMode = 'list'">列表</button>
+            <button :class="{ on: viewMode === 'group' }" @click="viewMode = 'group'">分组</button>
+            <button :class="{ on: viewMode === 'service' }" @click="viewMode = 'service'">服务</button>
+          </div>
         </div>
         <div v-if="searchError || appliedKeyword" class="search-info">
           <span v-if="searchError" class="err">{{ searchError }}</span>
@@ -567,6 +883,7 @@ onUnmounted(() => {
           <button v-for="t in tagSummaries" :key="t.tag" class="chip" :class="{ on: activeTag === t.tag, prodchip: t.tag === 'prod' }" @click="tagClick(t.tag)">{{ t.tag }} <span class="n">{{ t.count }}</span></button>
         </div>
         <div class="table-wrap">
+          <template v-if="viewMode === 'list'">
           <table class="table">
             <thead><tr>
               <th class="ck"><input type="checkbox" :checked="allChecked" :disabled="!pageItems.length" aria-label="全选" @change="toggleAll" /></th>
@@ -575,7 +892,7 @@ onUnmounted(() => {
             <tbody>
               <tr v-if="loading"><td colspan="6" class="state">加载中…</td></tr>
               <tr v-else-if="!pageItems.length"><td colspan="6" class="state">{{ pipelines.length ? '无匹配流水线' : '点击「同步」拉取流水线' }}</td></tr>
-              <tr v-for="p in pageItems" v-else :key="p.pipelineId" :class="{ selected: selected.includes(p.pipelineId) }" @click="toggleOne(p.pipelineId)">
+              <tr v-for="p in pageItems" v-else :key="p.pipelineId" :class="{ selected: selected.includes(p.pipelineId) }" @click="onRowClick(p)">
                 <td class="ck" @click.stop><input type="checkbox" :checked="selected.includes(p.pipelineId)" aria-label="选择" @change="toggleOne(p.pipelineId)" /></td>
                 <td><span class="st" :class="statusOf(p.pipelineId).cls"><i></i>{{ statusOf(p.pipelineId).text }}</span></td>
                 <td>
@@ -595,10 +912,50 @@ onUnmounted(() => {
                   <button class="btn btn-xs btn-primary" :disabled="p.denied" @click.stop="openRun(p)">运行</button>
                   <button class="btn btn-xs" @click.stop="openReleases(p)">发版</button>
                   <button class="btn btn-xs" @click.stop="openTag(p)">标签</button>
+                  <button class="btn btn-xs" @click.stop="openRelation(p)">关系<span v-if="relSummary(p.pipelineId)" class="rel-n">{{ relSummary(p.pipelineId) }}</span></button>
+                  <button class="star-btn" :class="{ on: favIds.includes(p.pipelineId) }" :title="favIds.includes(p.pipelineId) ? '取消收藏' : '收藏'" @click.stop="toggleFav(p.pipelineId)">{{ favIds.includes(p.pipelineId) ? '★' : '☆' }}</button>
                 </td>
               </tr>
             </tbody>
           </table>
+          </template>
+          <div v-else-if="viewMode === 'group'" class="groups-grid">
+            <div v-for="g in groupBlocks" :key="g.name" class="gcard">
+              <div class="gc-head">
+                <h3>{{ g.name }}</h3><span class="cnt">{{ g.items.length }} 条</span>
+                <span class="spacer"></span>
+                <button class="btn btn-xs" @click="onNav('group:' + g.name)">筛选</button>
+              </div>
+              <div v-for="p in g.items" :key="p.pipelineId" class="gc-row" :class="{ selected: selected.includes(p.pipelineId) }" @click="onRowClick(p)">
+                <input type="checkbox" :checked="selected.includes(p.pipelineId)" @click.stop @change="toggleOne(p.pipelineId)" />
+                <span class="st" :class="statusOf(p.pipelineId).cls"><i></i>{{ statusOf(p.pipelineId).text }}</span>
+                <button class="link" @click.stop="openParams(p)">{{ p.name }}</button>
+                <span v-if="p.envName" class="tag">{{ p.envName }}</span>
+                <span v-for="t in (tagsMap[p.pipelineId] || []).filter(x => x.state === 'active')" :key="t.tag" class="tag" :class="{ tagprod: t.tag === 'prod' }">{{ t.tag }}</span>
+                <span class="spacer"></span>
+                <span class="p-sub">{{ latest[p.pipelineId]?.branch || '—' }} · {{ latest[p.pipelineId] ? runTime(latest[p.pipelineId]) : '—' }}</span>
+                <span class="ops">
+                  <button class="btn btn-xs btn-primary" :disabled="p.denied" @click.stop="openRun(p)">运行</button>
+                  <button class="btn btn-xs" @click.stop="openTag(p)">标签</button>
+                  <button class="btn btn-xs" @click.stop="openRelation(p)">关系</button>
+                </span>
+              </div>
+            </div>
+            <div v-if="!groupBlocks.length" class="state">无匹配流水线</div>
+          </div>
+          <div v-else class="smart-list">
+            <div v-for="s in serviceBlocks" :key="s.name" class="smart-row">
+              <div class="smart-main"><span class="service-name">{{ s.name }}</span></div>
+              <div class="env-cells">
+                <button v-for="p in s.items" :key="p.pipelineId" class="env-cell" :class="statusOf(p.pipelineId).cls" @click="openParams(p)">
+                  <span class="ec-top"><span class="tag">{{ p.envName || '默认' }}</span> {{ p.name.replace(s.name, '').replace(/^-/, '') }}</span>
+                  <span class="ec-st"><i></i>{{ statusOf(p.pipelineId).text }}</span>
+                  <span class="ec-br">{{ latest[p.pipelineId]?.branch || '—' }}</span>
+                </button>
+              </div>
+            </div>
+            <div v-if="!serviceBlocks.length" class="state">无匹配流水线</div>
+          </div>
         </div>
         <footer class="panel-foot">
           <span class="muted">{{ loadingLatest ? '刷新状态…' : '共 ' + filtered.length + ' 条' }}</span>
@@ -606,6 +963,22 @@ onUnmounted(() => {
         </footer>
       </section>
     </main>
+    </div>
+
+    <CommandPalette :open="paletteOpen" :help-open="helpOpen" :commands="paletteCommands" :shortcuts="shortcutGroups" @close="paletteOpen = false" @run="runCommand" @close-help="helpOpen = false" />
+    <RelationDrawer :open="relationOpen" :graph="relGraph" :pipeline-id="relationPipe?.pipelineId || 0" :pipeline-name="relationPipe?.name || ''" :loading="relationLoading" @close="relationOpen = false" @select="onRelationSelect" @sync="syncAllRelations" />
+    <ExportDialog :open="exportOpen" @close="exportOpen = false" @toast="toast" />
+    <ToolWindow
+      ref="tool" :open="toolOpen" :tab="toolTab" :height="toolHeight" :maximized="toolMax"
+      :cwd="toolCwd" :variables="toolVariables"
+      @close="toolOpen = false" @update:tab="toolTab = $event" @update:height="toolHeight = $event"
+      @update:maximized="toolMax = $event" @toast="toast" @templates-changed="loadTemplates"
+    />
+    <UpdateDialog
+      :open="updateOpen" :info="updateInfo" :checking="updateChecking" :downloading="updateDownloading"
+      :percent="updatePercent" :error="updateError"
+      @close="updateOpen = false" @check="checkUpdateManual" @download="downloadUpdate" @open-page="openUpdatePage"
+    />
 
     <div v-if="selected.length" class="sel-bar">
       <span>已选 <b>{{ selected.length }}</b></span>
@@ -801,110 +1174,149 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.console{height:100%;display:flex;flex-direction:column;background:radial-gradient(900px 420px at 85% -10%,rgba(99,102,241,.14),transparent 60%),var(--bg);}
-.topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 22px;border-bottom:1px solid var(--border);background:rgba(15,23,42,.72);}
-.brand{display:flex;align-items:center;gap:10px;}
-.logo{width:32px;height:32px;display:block;}
-.brand-text{display:flex;align-items:baseline;gap:8px;}
-.brand-text strong{font-size:17px;letter-spacing:.05em;color:#f8fafc;}
-.brand-text span{font-size:11px;letter-spacing:.16em;color:var(--muted);}
+.console{height:100%;display:flex;flex-direction:column;background:var(--bg);}
+.topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 20px;border-bottom:1px solid var(--border);background:#fff;}
+.brand{display:flex;align-items:center;gap:9px;}
+.logo{width:28px;height:28px;display:block;}
+.brand-text{display:flex;align-items:baseline;gap:7px;}
+.brand-text strong{font-size:15.5px;letter-spacing:.02em;color:#111827;}
+.brand-text span{font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:600;}
 .topbar-right{display:flex;align-items:center;gap:8px;}
-.org-picker{display:flex;align-items:center;gap:7px;}
+.version-btn{font-size:11.5px;color:var(--muted);}
+.upd-dot{color:var(--accent);font-weight:600;}
+.org-picker{display:flex;align-items:center;gap:6px;}
 .org-label{font-size:12px;color:var(--muted);}
-.content{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:18px 22px 78px;overflow:hidden;}
-.panel{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
-.panel-head{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);}
-.panel-title{margin:0;font-size:15px;color:#f8fafc;display:flex;align-items:center;gap:8px;}
-.cnt{font-size:12px;font-weight:400;color:var(--text-dim);background:rgba(111,132,166,.14);padding:1px 8px;border-radius:999px;}
+.content{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px 20px 78px;overflow:hidden;}
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:6px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.03);}
+.panel-head{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);}
+.panel-title{margin:0;font-size:15px;color:#111827;display:flex;align-items:center;gap:8px;}
+.cnt{font-size:11.5px;font-weight:400;color:var(--muted);background:#eef1f6;padding:1px 8px;border-radius:3px;}
 .search{display:flex;gap:6px;}
 .table-wrap{flex:1;min-height:0;overflow:auto;}
 .table{width:100%;border-collapse:collapse;}
-.table th{position:sticky;top:0;z-index:1;background:var(--bg-elev);text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--border);}
-.table td{padding:9px 12px;border-bottom:1px solid rgba(30,42,68,.55);font-size:13px;vertical-align:middle;}
+.table th{position:sticky;top:0;z-index:1;background:#f7f9fc;text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--border);}
+.table td{padding:8px 12px;border-bottom:1px solid #eef1f6;font-size:12.5px;vertical-align:middle;}
 .table tbody tr{cursor:pointer;}
-.table tbody tr:hover{background:rgba(56,189,248,.045);}
-.table tbody tr.selected{background:rgba(56,189,248,.085);}
+.table tbody tr:hover{background:#f6f9fe;}
+.table tbody tr.selected{background:#eaf2ff;}
 .ck{width:40px;text-align:center;}
 .state{text-align:center;color:var(--muted);padding:42px 12px !important;}
 .p-name-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
-.link{background:none;border:none;padding:0;color:#f1f5fb;font-size:13.5px;font-weight:600;cursor:pointer;}
-.link:hover{color:var(--accent);text-decoration:underline;}
-.tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border-2);color:var(--text-dim);}
-.tag.danger{color:#fca5a5;border-color:rgba(248,113,113,.4);}
+.link{background:none;border:none;padding:0;color:#111827;font-size:13px;font-weight:600;cursor:pointer;}
+.link:hover{color:var(--accent);text-decoration:none;}
+.tag{font-size:11px;padding:0 6px;line-height:17px;border-radius:3px;border:1px solid var(--border-2);color:var(--text-dim);background:#f7f9fc;}
+.tag.danger{color:#b42318;border-color:#f3c4c0;background:#fef2f2;}
 .p-sub{margin-top:3px;font-size:11.5px;color:var(--muted);}
 .mono{font-family:"Cascadia Code",Consolas,monospace;}
-.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap;}
-.st i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#64748b;}
-.st.ok{color:#6ee7b7;} .st.ok i{background:var(--green);}
-.st.fail{color:#fca5a5;} .st.fail i{background:var(--red);}
-.st.run{color:#7dd3fc;} .st.run i{background:var(--accent);}
-.st.wait{color:#fcd34d;} .st.wait i{background:var(--amber);}
-.st.none,.st.off{color:#94a3b8;}
-.branch{font-family:"Cascadia Code",Consolas,monospace;font-size:11.5px;color:#a5c8ff;background:rgba(56,189,248,.09);padding:1px 6px;border-radius:5px;}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;white-space:nowrap;}
+.st i{width:7px;height:7px;border-radius:50%;display:inline-block;background:#9aa5b6;}
+.st.ok{color:var(--green);} .st.ok i{background:var(--green);}
+.st.fail{color:var(--red);} .st.fail i{background:var(--red);}
+.st.run{color:var(--accent);} .st.run i{background:var(--accent);}
+.st.wait{color:var(--amber);} .st.wait i{background:var(--amber);}
+.st.none,.st.off{color:var(--muted);}
+.branch{font-family:"Cascadia Code",Consolas,monospace;font-size:11.5px;color:#1558b0;background:#eef5ff;border:1px solid #dbe9fd;padding:0 5px;border-radius:3px;}
 .muted{color:var(--muted);}
-.panel-foot{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:9px 18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-dim);}
+.panel-foot{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--border);background:#fafbfc;font-size:12.5px;color:var(--text-dim);}
 .pager{display:flex;align-items:center;gap:8px;}
-.alert-error{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);color:#fecaca;border-radius:8px;padding:9px 12px;font-size:12.5px;}
-.sel-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;background:#13203a;border:1px solid rgba(56,189,248,.45);border-radius:12px;padding:8px 14px;font-size:12.5px;color:var(--text-dim);}
+.alert-error{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff5f4;border:1px solid #f3c4c0;color:#b42318;border-radius:4px;padding:8px 11px;font-size:12.5px;}
+.sel-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #a9cbf7;box-shadow:0 6px 22px rgba(15,23,42,.12);border-radius:6px;padding:7px 12px;font-size:12.5px;color:var(--text-dim);}
 .sel-bar b{color:var(--accent);}
-.overlay{position:fixed;inset:0;background:rgba(2,6,18,.62);z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:56px 20px 20px;overflow:auto;}
-.modal{width:min(720px,96vw);max-height:calc(100vh - 84px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border-2);border-radius:14px;overflow:hidden;}
-.modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);}
-.modal-head h2{margin:0;font-size:16px;color:#f8fafc;display:flex;align-items:center;gap:8px;}
-.modal-head h2 .muted{font-size:12px;font-weight:400;}
-.modal-body{padding:14px 18px;overflow:auto;}
-.modal-foot{display:flex;align-items:center;gap:8px;padding:11px 18px;border-top:1px solid var(--border);}
-.mf-left{margin-right:auto;font-size:12.5px;color:var(--text-dim);}
-.x-btn{border:none;background:rgba(111,132,166,.12);color:var(--text-dim);width:28px;height:28px;border-radius:8px;cursor:pointer;}
-.sec{margin:14px 0 6px;font-size:12px;color:var(--muted);font-weight:600;}
+.sec{margin:12px 0 6px;font-size:12px;color:var(--muted);font-weight:600;}
 .sec:first-of-type{margin-top:8px;}
 .run-line{margin:0 0 8px;font-size:12.5px;color:var(--text-dim);display:flex;align-items:center;gap:6px;}
-.p-tbl{width:100%;border-collapse:collapse;background:rgba(11,18,32,.5);border:1px solid var(--border);border-radius:9px;overflow:hidden;}
-.p-tbl td{padding:6px 10px;border-bottom:1px solid rgba(30,42,68,.6);font-size:12.5px;}
+.p-tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--border);border-radius:4px;overflow:hidden;}
+.p-tbl td{padding:6px 10px;border-bottom:1px solid #eef1f6;font-size:12.5px;}
 .p-tbl tr:last-child td{border-bottom:none;}
-.p-tbl .k{font-family:"Cascadia Code",Consolas,monospace;color:#a5c8ff;width:36%;}
+.p-tbl .k{font-family:"Cascadia Code",Consolas,monospace;color:#1558b0;width:36%;}
 .p-tbl .d{color:var(--muted);width:28%;}
 .p-tbl .v{font-family:"Cascadia Code",Consolas,monospace;word-break:break-all;}
 .field{margin-bottom:12px;}
-.fl{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);font-weight:600;margin-bottom:6px;}
-.fk{font-family:"Cascadia Code",Consolas,monospace;font-weight:400;font-size:11px;color:var(--muted);background:rgba(111,132,166,.1);padding:1px 5px;border-radius:5px;}
+.fl{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);font-weight:600;margin-bottom:5px;}
+.fk{font-family:"Cascadia Code",Consolas,monospace;font-weight:400;font-size:11px;color:var(--muted);background:#f1f4f8;padding:1px 5px;border-radius:3px;}
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
-.chip{border:1px solid var(--border-2);background:var(--bg);color:var(--text-dim);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;}
-.chip.on{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.6);color:#d7f2ff;}
+.chip{border:1px solid var(--border-2);background:#fff;color:var(--text-dim);border-radius:4px;padding:3px 10px;font-size:12px;cursor:pointer;}
+.chip:hover{border-color:var(--accent);color:var(--accent);}
+.chip.on{background:#eaf2ff;border-color:#a9cbf7;color:var(--accent);}
 .link-btn{background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;padding:0 2px;}
 .chk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-dim);cursor:pointer;}
-.warn{color:#fcd34d;font-size:12.5px;}
-.err{color:#fca5a5;font-size:12.5px;}
-.tasks{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
-.task{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;color:var(--text-dim);}
-.task.success{border-color:rgba(52,211,153,.35);color:#a7f3d0;}
-.task.failed{border-color:rgba(248,113,113,.45);color:#fecaca;}
-.task.skipped{opacity:.55;}
-.tag-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:9px 18px;border-bottom:1px solid var(--border);}
-.chip{border:1px solid var(--border-2);background:var(--bg);color:var(--text-dim);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;}
+.warn{color:var(--amber);font-size:12.5px;}
+.err{color:var(--red);font-size:12.5px;}
+.tasks{display:flex;flex-direction:column;gap:5px;margin-top:8px;}
+.task{display:flex;justify-content:space-between;gap:10px;padding:6px 9px;border:1px solid var(--border);border-radius:4px;background:#fafbfd;font-size:12.5px;color:var(--text-dim);}
+.task.success{border-color:#b7e4c7;background:#f4fcf6;color:var(--green);}
+.task.failed{border-color:#f3c4c0;background:#fff8f7;color:var(--red);}
+.task.skipped{opacity:.6;}
+.tag-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 16px;border-bottom:1px solid var(--border);}
 .chip .n{opacity:.7;margin-left:2px;}
-.chip.on{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.6);color:#d7f2ff;}
-.chip.prodchip.on{background:rgba(244,63,94,.16);border-color:rgba(251,113,133,.55);color:#fecdd3;}
-.tagprod{background:rgba(244,63,94,.16);border-color:rgba(251,113,133,.5);color:#fda4af;font-weight:600;}
+.chip.prodchip.on{background:#fef2f2;border-color:#f3c4c0;color:#b42318;}
+.tagprod{background:#fef2f2;border-color:#f3c4c0;color:#b42318;font-weight:600;}
 .tag.suppressed{opacity:.5;text-decoration:line-through;}
-.tag-list{display:flex;flex-direction:column;gap:6px;}
-.tag-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;}
+.tag-list{display:flex;flex-direction:column;gap:5px;}
+.tag-row{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid var(--border);border-radius:4px;font-size:12.5px;}
 .tag-row .spacer{flex:1;}
 .ops{white-space:nowrap;}
 .ops .btn{margin-right:4px;}
 .ops .btn:last-child{margin-right:0;}
+.ops .btn-primary{background:#eaf2ff;border-color:#b9d5fb;color:var(--accent);}
+.ops .btn-primary:hover:not(:disabled){background:#d9eaff;border-color:var(--accent);color:var(--accent);}
 .rel-tbl{width:100%;border-collapse:collapse;}
 .rel-tbl th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);}
-.rel-tbl td{padding:8px;border-bottom:1px solid rgba(30,42,68,.55);font-size:12.5px;}
+.rel-tbl td{padding:7px 8px;border-bottom:1px solid #eef1f6;font-size:12.5px;}
 .p2-note{color:var(--muted);margin-left:4px;}
-.toast{position:fixed;right:20px;bottom:20px;z-index:90;background:#13203a;border:1px solid var(--border-2);color:var(--text);border-radius:10px;padding:9px 14px;font-size:12.5px;opacity:0;pointer-events:none;transition:opacity .15s;}
+.toast{position:fixed;right:20px;bottom:20px;z-index:90;background:#fff;border:1px solid var(--border-2);color:var(--text);border-radius:4px;padding:8px 13px;font-size:12.5px;box-shadow:0 6px 20px rgba(15,23,42,.12);opacity:0;pointer-events:none;transition:opacity .15s;}
 .toast.show{opacity:1;}
-.search-info{display:flex;align-items:center;gap:12px;padding:6px 18px;font-size:12px;border-bottom:1px solid var(--border);}
-.search-info .err{color:#fca5a5;}
+.search-info{display:flex;align-items:center;gap:12px;padding:6px 16px;font-size:12px;border-bottom:1px solid var(--border);}
+.search-info .err{color:var(--red);}
 .search-info .chk{margin-left:auto;}
-mark.hl{background:rgba(251,191,36,.28);color:#fde68a;border-radius:2px;padding:0 1px;}
+mark.hl{background:#fff0c2;color:#8a5600;border-radius:2px;padding:0 1px;}
 .chk-row{display:flex;align-items:center;gap:8px;}
 .chk-row .input{flex:1;min-width:0;}
-.md-pre{white-space:pre-wrap;font:12px/1.65 "Cascadia Code",Consolas,monospace;background:rgba(11,18,32,.6);border:1px solid var(--border);border-radius:9px;padding:12px;margin:12px 0 0;max-height:300px;overflow:auto;color:var(--text-dim);}
-.danger-chk{color:#fecaca;margin-top:12px;}
+.md-pre{white-space:pre-wrap;font:12px/1.65 "Cascadia Code",Consolas,monospace;background:#fafbfd;border:1px solid var(--border);border-radius:4px;padding:10px;margin:12px 0 0;max-height:300px;overflow:auto;color:var(--text-dim);}
+.danger-chk{color:var(--red);margin-top:12px;}
+
+/* ---------- 侧栏 / 菜单 / 工具栏 / 多视图 ---------- */
+.workspace{flex:1;min-height:0;display:flex;}
+.menubar{flex-shrink:0;height:30px;display:flex;align-items:center;gap:1px;padding:0 12px;border-bottom:1px solid var(--border);background:#fff;position:relative;z-index:40;}
+.menu-root{position:relative;}
+.menu-title{border:none;background:none;color:var(--text-dim);padding:4px 9px;border-radius:3px;cursor:pointer;font-size:12px;font-family:inherit;}
+.menu-title:hover,.menu-title.open{background:#eaf2ff;color:var(--accent);}
+.menu-drop{position:absolute;top:calc(100% + 2px);left:0;min-width:210px;background:#fff;border:1px solid var(--border-2);border-radius:4px;box-shadow:0 8px 24px rgba(15,23,42,.14);padding:4px;z-index:80;}
+.menu-item{display:flex;align-items:center;gap:6px;width:100%;padding:5px 9px;border:none;background:none;color:var(--text-dim);font-size:12.5px;border-radius:3px;cursor:pointer;text-align:left;white-space:nowrap;font-family:inherit;}
+.menu-item:hover{background:#eaf2ff;color:var(--accent);}
+.mi-label{flex:1;}
+.mi-hint{color:var(--muted);font-size:11px;margin-left:16px;}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;background:#fff;border-bottom:1px solid var(--border);}
+.seg{display:inline-flex;margin-left:auto;background:#f3f5f9;border:1px solid var(--border);border-radius:4px;padding:2px;gap:2px;}
+.seg button{border:none;background:none;color:var(--muted);font-size:12px;padding:3px 10px;border-radius:3px;cursor:pointer;font-family:inherit;}
+.seg button.on{background:#fff;color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08);}
+.star-btn{border:none;background:none;color:#cbd5e1;font-size:14px;cursor:pointer;padding:0 3px;margin-left:4px;}
+.star-btn.on{color:#d97706;}
+.spacer{flex:1;}
+.groups-grid{display:grid;gap:8px;padding:10px 12px;}
+.gcard{background:#fff;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+.gc-head{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid var(--border);}
+.gc-head h3{margin:0;font-size:13px;font-weight:650;color:#111827;}
+.gc-row{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid #eef1f6;cursor:pointer;flex-wrap:wrap;}
+.gc-row:last-child{border-bottom:none;}
+.gc-row:hover{background:#f6f9fe;}
+.gc-row.selected{background:#eaf2ff;box-shadow:inset 2px 0 0 var(--accent);}
+.gc-row .link{font-size:12.5px;min-width:180px;}
+.smart-list{display:flex;flex-direction:column;gap:8px;padding:10px 12px;}
+.smart-row{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:10px 12px;flex-wrap:wrap;}
+.smart-main{min-width:150px;}
+.service-name{font-size:13.5px;font-weight:650;color:#111827;}
+.env-cells{display:flex;gap:8px;flex-wrap:wrap;flex:1;}
+.env-cell{display:flex;flex-direction:column;gap:3px;min-width:130px;background:#fff;border:1px solid var(--border);border-radius:5px;padding:6px 9px;cursor:pointer;text-align:left;font-family:inherit;}
+.env-cell:hover{border-color:var(--accent);}
+.env-cell .ec-top{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);}
+.env-cell .ec-st{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;}
+.env-cell .ec-st i{width:7px;height:7px;border-radius:50%;background:#9aa5b6;display:inline-block;}
+.env-cell .ec-br{font-size:11px;color:var(--muted);font-family:"Cascadia Code",Consolas,monospace;}
+.env-cell.ok{border-left:3px solid var(--green);} .env-cell.ok .ec-st{color:var(--green);} .env-cell.ok .ec-st i{background:var(--green);}
+.env-cell.fail{border-left:3px solid var(--red);background:#fffafa;} .env-cell.fail .ec-st{color:var(--red);} .env-cell.fail .ec-st i{background:var(--red);}
+.env-cell.run{border-left:3px solid var(--accent);} .env-cell.run .ec-st{color:var(--accent);} .env-cell.run .ec-st i{background:var(--accent);}
+.env-cell.wait{border-left:3px solid var(--amber);} .env-cell.wait .ec-st{color:var(--amber);} .env-cell.wait .ec-st i{background:var(--amber);}
+.domain-seg{margin-left:0;}
+.rel-n{font-size:10px;color:var(--accent);margin-left:4px;}
 </style>
