@@ -45,6 +45,9 @@ type App struct {
 	cmds      *commandrunner.Manager
 	updMu     sync.Mutex
 	lastUpdate *updater.UpdateInfo
+
+	secMu  sync.Mutex
+	locked bool
 }
 
 func (a *App) baseCtx() context.Context {
@@ -76,6 +79,7 @@ func (a *App) startup(ctx context.Context) {
 		a.db = db
 	}
 	_ = updater.CleanupOldBinary()
+	a.initSecurity()
 	a.startupUpdateCheck()
 }
 

@@ -139,10 +139,13 @@ func (s *Store) migrate() error {
 			return err
 		}
 	}
-	if err := s.migrateTagsReleases(); err != nil {
-		return err
-	}
-	return s.migrateP2()
+        if err := s.migrateTagsReleases(); err != nil {
+                return err
+        }
+        if err := s.migrateSecurity(); err != nil {
+                return err
+        }
+        return s.migrateP2()
 }
 
 func (s *Store) UpsertPipelines(orgID string, list []PipelineRecord) error {

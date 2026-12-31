@@ -49,7 +49,8 @@ func (a *App) ListShells() ([]terminal.ShellInfo, error) {
 
 // OpenTerminal 创建 PTY 会话；cwd 为空时默认用户主目录。
 func (a *App) OpenTerminal(shell, cwd string) (*TerminalSession, error) {
-	info, err := a.terminalManager().Open(shell, cwd, 100, 30)
+if err := a.requireUnlocked(); err != nil { return nil, err }
+info, err := a.terminalManager().Open(shell, cwd, 100, 30)
 	if err != nil {
 		return nil, err
 	}

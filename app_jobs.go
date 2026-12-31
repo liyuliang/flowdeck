@@ -156,7 +156,8 @@ func (a *App) execJobAction(ctx context.Context, org string, it JobActionItem, a
 
 // BatchJobAction 顺序执行任务动作并持久化批次与审计。
 func (a *App) BatchJobAction(req JobActionRequest) (*BatchResult, error) {
-	org, err := a.orgID()
+        if err := a.requireUnlocked(); err != nil { return nil, err }
+        org, err := a.orgID()
 	if err != nil {
 		return nil, err
 	}

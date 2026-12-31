@@ -11,6 +11,7 @@ import {
   GenerateCheckReport, ListCheckReports, OpenCheckReportDir,
   SyncRepositories, SyncRelations, ListRelations,
   GetVersion, CheckForUpdate, DownloadAndInstallUpdate, OpenUpdatePage, ListCommands,
+  GetSecurityStatus, Lock,
 } from '../../wailsjs/go/main/App'
 import { EventsOn } from '../../wailsjs/runtime/runtime'
 import type { main } from '../../wailsjs/go/models'
@@ -22,6 +23,8 @@ import RelationDrawer from './RelationDrawer.vue'
 import ExportDialog from './ExportDialog.vue'
 import ToolWindow from './ToolWindow.vue'
 import UpdateDialog from './UpdateDialog.vue'
+import LockScreen from './LockScreen.vue'
+import SecurityDialog from './SecurityDialog.vue'
 import type { PaletteCommand, ShortcutGroup } from './CommandPalette.vue'
 
 const props = defineProps<{ state: main.AppState }>()
@@ -152,6 +155,49 @@ const relationPipe = ref<PipeInfo | null>(null)
 const relGraph = ref<main.RelationGraph | null>(null)
 const relationLoading = ref(false)
 const exportOpen = ref(false)
+const securityOpen = ref(false)
+const hasMasterPassword = ref(false)
+const locked = ref(false)
+const autoLockMinutes = ref(10)
+let idleTimer: number | undefined
+let lastActivity = 0
+
+async function loadSecurity() {
+  try {
+    const s = await GetSecurityStatus()
+    hasMasterPassword.value = !!s.hasMasterPassword
+    autoLockMinutes.value = s.autoLockMinutes || 10
+    locked.value = !!s.locked
+  } catch { /* 忽略安全状态读取失败 */ }
+  resetIdle()
+}
+function resetIdle() {
+  if (idleTimer) window.clearTimeout(idleTimer)
+  idleTimer = undefined
+  if (!hasMasterPassword.value || locked.value) return
+  idleTimer = window.setTimeout(() => { void doLock() }, autoLockMinutes.value * 60 * 1000)
+}
+function onUserActivity() {
+  if (locked.value || !hasMasterPassword.value) return
+  const now = Date.now()
+  if (now - lastActivity < 2000) return
+  lastActivity = now
+  resetIdle()
+}
+async function doLock() {
+  if (locked.value || !hasMasterPassword.value) return
+  try {
+    await Lock()
+    locked.value = true
+    paletteOpen.value = false; menuOpen.value = ''; securityOpen.value = false
+    if (idleTimer) window.clearTimeout(idleTimer)
+  } catch (e) { toast(errText(e)) }
+}
+function onUnlocked() {
+  locked.value = false
+  lastActivity = Date.now()
+  resetIdle()
+}
 
 const tool = ref<InstanceType<typeof ToolWindow> | null>(null)
 const toolOpen = ref(localStorage.getItem('flowdeck.toolOpen') === '1')
@@ -378,6 +424,8 @@ const commandDefs = computed<CmdDef[]>(() => [
   { id: 'new-terminal', label: '新建终端', category: '终端', hint: 'Ctrl+Shift+T', run: () => { toolOpen.value = true; toolTab.value = 'terminal'; void tool.value?.newTerminal() } },
   { id: 'quick-command', label: '快捷命令…', category: '工具', run: () => { toolOpen.value = true; toolTab.value = 'run' } },
   { id: 'check-update', label: '检查更新…', category: '帮助', run: () => void checkUpdateManual() },
+  { id: 'security-password', label: hasMasterPassword.value ? '修改主密码' : '设置主密码', category: '工具', run: () => { securityOpen.value = true } },
+  { id: 'lock-screen', label: '锁定', category: '工具', hint: 'Ctrl+Shift+L', run: () => void doLock() },
   { id: 'logout', label: '退出', category: '动作', run: () => void doLogout() },
   ...templates.value.map(t => ({ id: 'cmd:' + t.id, label: t.name, category: '快捷命令', run: () => void tool.value?.runTemplate(t as any) })),
   ...pageItems.value.slice(0, 30).map(p => ({ id: 'pipe:' + p.pipelineId, label: p.name, category: '流水线', hint: p.envName || undefined, run: () => { markRecent(p.pipelineId); void openParams(p) } })),
@@ -386,12 +434,12 @@ const paletteCommands = computed<PaletteCommand[]>(() => commandDefs.value.map((
 const menus = computed(() => [
   { name: '视图', ids: ['view-list', 'view-group', 'view-service', 'domain-pipelines', 'domain-repos', 'sidebar', 'toggle-terminal', 'toggle-run'] },
   { name: '运行', ids: ['run-selected', 'waiting'] },
-  { name: '工具', ids: ['refresh', 'sync', 'sync-repos', 'sync-relations', 'relations', 'export-report', 'summary', 'quick-command', 'palette'] },
+  { name: '工具', ids: ['refresh', 'sync', 'sync-repos', 'sync-relations', 'relations', 'export-report', 'summary', 'quick-command', 'palette', 'security-password', 'lock-screen'] },
   { name: '终端', ids: ['new-terminal', 'toggle-terminal', 'toggle-run'] },
   { name: '帮助', ids: ['shortcuts', 'check-update'] },
 ])
 const shortcutGroups: ShortcutGroup[] = [
-  { name: '全局', items: [{ label: '命令面板', key: 'Ctrl+Shift+A' }, { label: '搜索', key: 'Ctrl+F' }] },
+  { name: '全局', items: [{ label: '命令面板', key: 'Ctrl+Shift+A' }, { label: '搜索', key: 'Ctrl+F' }, { label: '锁定', key: 'Ctrl+Shift+L' }] },
   { name: '视图与工具窗口', items: [{ label: '显示 / 隐藏终端', key: 'Alt+F12' }, { label: '显示 / 隐藏运行输出', key: 'Alt+4' }, { label: '新建终端', key: 'Ctrl+Shift+T' }] },
   { name: '命令面板', items: [{ label: '上一项 / 下一项', key: '↑ / ↓' }, { label: '执行', key: 'Enter' }, { label: '关闭', key: 'Esc' }] },
 ]
@@ -553,6 +601,10 @@ watch([keyword, searchMode, regexFullText], () => {
   searchTimer = setTimeout(() => { void submitSearch() }, 200)
 })
 function onGlobalKey(ev: KeyboardEvent) {
+  if (locked.value) return
+  if (ev.ctrlKey && ev.shiftKey && (ev.key === 'L' || ev.key === 'l')) {
+    ev.preventDefault(); void doLock(); return
+  }
   if (ev.ctrlKey && ev.shiftKey && (ev.key === 'A' || ev.key === 'a')) {
     ev.preventDefault(); paletteOpen.value = !paletteOpen.value; menuOpen.value = ''; return
   }
@@ -793,6 +845,10 @@ onMounted(async () => {
   })
   window.addEventListener('keydown', onGlobalKey)
   window.addEventListener('click', onDocClick)
+  for (const evt of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) {
+    window.addEventListener(evt, onUserActivity, { passive: true })
+  }
+  void loadSecurity()
   if (!props.state.orgId) return
   await loadCached()
   if (!pipelines.value.length) await doSync(true)
@@ -801,6 +857,10 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKey)
   window.removeEventListener('click', onDocClick)
+  for (const evt of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) {
+    window.removeEventListener(evt, onUserActivity)
+  }
+  if (idleTimer) window.clearTimeout(idleTimer)
   unsubUpdateAvailable?.(); unsubUpdateProgress?.()
   if (searchTimer) clearTimeout(searchTimer)
 })

@@ -32,7 +32,8 @@ func fmtExportTime(v int64) string {
 
 // ExportReport 从本地缓存导出运行 / 批次 / 审计 CSV。
 func (a *App) ExportReport(req ExportReportRequest) (*ExportResult, error) {
-	if err := a.withDB(); err != nil {
+        if err := a.requireUnlocked(); err != nil { return nil, err }
+        if err := a.withDB(); err != nil {
 		return nil, err
 	}
 	if req.Format != "" && req.Format != "csv" {

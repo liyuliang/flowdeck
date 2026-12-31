@@ -423,7 +423,8 @@ func (a *App) RefreshLatestRuns(pipelineIDs []int64) (map[int64]store.RunRecord,
 
 // RunPipeline 触发单条流水线一次运行。
 func (a *App) RunPipeline(pipelineID int64, inv runconfig.RunInvocation) (int64, error) {
-	org, err := a.orgID()
+        if err := a.requireUnlocked(); err != nil { return 0, err }
+        org, err := a.orgID()
 	if err != nil {
 		return 0, err
 	}
@@ -443,7 +444,8 @@ func (a *App) RunPipeline(pipelineID int64, inv runconfig.RunInvocation) (int64,
 
 // BatchRun 按组合顺序触发批量运行并持久化批次结果。
 func (a *App) BatchRun(req BatchRunRequest) (*BatchResult, error) {
-	org, err := a.orgID()
+        if err := a.requireUnlocked(); err != nil { return nil, err }
+        org, err := a.orgID()
 	if err != nil {
 		return nil, err
 	}
@@ -500,7 +502,8 @@ func (a *App) BatchRun(req BatchRunRequest) (*BatchResult, error) {
 
 // StopRun 终止单次运行。
 func (a *App) StopRun(pipelineID, runID int64) error {
-	org, err := a.orgID()
+        if err := a.requireUnlocked(); err != nil { return err }
+        org, err := a.orgID()
 	if err != nil {
 		return err
 	}

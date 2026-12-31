@@ -151,7 +151,8 @@ func (a *App) IsDangerousCommand(command string) bool {
 
 // RunCommand 执行非交互命令；危险命令未确认时仅返回确认要求，不执行。
 func (a *App) RunCommand(req RunCommandRequest) (*RunCommandResult, error) {
-	if err := a.withDB(); err != nil {
+        if err := a.requireUnlocked(); err != nil { return nil, err }
+        if err := a.withDB(); err != nil {
 		return nil, err
 	}
 	command := strings.TrimSpace(commandrunner.SubstituteVariables(req.Command, req.Variables))

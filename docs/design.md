@@ -1607,3 +1607,117 @@ Wails 绑定新增 `app_commands.go`：
 - 新 run `52910185073` 约 2m52s 全绿（`Test & Frontend` → `Build windows-amd64` 1m34s → `Create Release` 23s）；
 - `v0.2.0` Release 已发布，资产恰为 `flowdeck-windows-amd64.exe`（16,171,520 字节，sha256 `6a99b8d3ce9581bccd5654c6f89d27ff5e37a5ced436f8ce01f3a1bff32965d1`），说明为 Windows x86-64 与未签名提示；
 - 偏差：GitHub Actions 对 `actions/checkout@v4` 等输出 Node.js 20 deprecated 警告（runner 强制使用 Node 24），不影响构建结果，暂不调整 action 版本。
+
+## 23. 2026-12-31 用户反馈：主密码锁屏与界面显示修复（方案待确认）
+
+**原始反馈**
+1. 除登录阿里云账号外，可自设主密码，用于锁屏、超 10 分钟无操作自动锁屏；
+2. 代码组代码组能看到，但看不到代码组下的代码仓；
+3. 流水线列表上的参数直接显示出来运行时变量；
+4. 最近运行的标签要主动显示出来，还要显示运行的人；
+5. 流水线列表的 `prod` 这个 tag 旁边显示 180，但点了没有数据；
+6. 不要「云舵」这个中文名，只显示英文名。
+
+### 23.1 主密码与锁屏
+
+**现状与根因**：目前仅有阿里云效 OAuth 登录（`internal/auth` + `LoginView.vue`），无本地主密码、锁屏与空闲检测。
+
+**功能 / 交互变更（简约文案）**
+- 首次设置主密码：菜单「设置主密码」→ 弹窗标题「设置主密码」，字段「主密码」「确认主密码」（至少 8 位），按钮「保存 / 取消」；已设置后可「修改主密码」（需验证当前密码）或「关闭锁屏」（需验证主密码）。
+- 手动锁屏：菜单「锁定」、快捷键 `Ctrl+Shift+L`；全屏企业风锁屏层显示「已锁定」「输入主密码解锁」「解锁」「密码错误」，不显示业务数据。
+- 自动锁屏：设置主密码后启用，10 分钟无鼠标 / 键盘 / 滚轮 / 触摸操作自动锁定；锁屏期间暂停计时，解锁后重新计时；未设置主密码时不自动锁屏。
+- 锁屏不清空阿里云登录态与本地缓存；启动应用时若已设置主密码，默认处于锁定态。
+
+**接口、数据模型与影响范围**
+- SQLite 新增 `security_settings(id INTEGER PRIMARY KEY, password_hash TEXT, salt TEXT, iterations INTEGER, updated_at INTEGER)`；PBKDF2-SHA256（≥200,000 次迭代）+ 16 字节随机盐，仅存哈希，不明文、不写入审计日志、不发送云效。
+- Wails 绑定：`GetSecurityStatus()` → `{hasMasterPassword, locked, autoLockMinutes}`；`SetMasterPassword(current, newPassword)`；`VerifyMasterPassword(password)` → `bool`；`ClearMasterPassword(password)`；`Lock()`。后端内存维护 `locked`（启动时若存在主密码即为 `true`），对 `RunPipeline` / `RunCommand` / `ExportReport` 等敏感绑定在锁定态拒绝。
+- 新增 `frontend/src/components/LockScreen.vue`；`ConsoleView.vue` 接入菜单、快捷键与空闲计时；`app.go` 初始化安全状态。
+
+**验收标准**
+- 首次设置主密码后重新打开应用即为锁定态；正确密码解锁、错误密码拒绝；修改 / 关闭主密码均需校验旧密码；
+- 10 分钟无操作自动锁屏，交互后计时重置；锁屏状态下无法触发运行 / 命令 / 导出；
+- 本地文件检索不到主密码明文，审计日志无密码相关记录。
+
+### 23.2 代码组下看不到代码仓
+
+**现状与根因**：`app_repos.go:79` 的 `namespaceIDFor` 仅用 `strings.Contains(r.Path+r.WebURL+r.HTTPURL, g.FullPath)` 推断仓库所属代码组；`yunxiao.Repository` 未解析 API 可能返回的 `namespaceId`。一旦 `FullPath` 与仓库 `pathWithNamespace` 格式不一致，仓库 `NamespaceID=0`，点击任意代码组时 `groupIDs[r.NamespaceID]` 恒为 `false`，列表为空。此外 `ListRepositories` 仅向上收集父组、未向下包含子组仓库，与 `ListNamespaceTree` 累加子树计数不一致。
+
+**功能 / 交互变更**：代码组树点击后展示该组及所有后代子组的仓库，数量与树上计数一致；同步结果提示未归属代码组的仓库数以便诊断（简约文案：`已同步 N 个代码仓，M 个未匹配代码组`）。界面风格与文案不变。
+
+**接口、数据模型与影响范围**
+- `internal/yunxiao/repos.go`：`Repository` 增 `NamespaceID int64 \`json:"namespaceId"\``。
+- `app_repos.go`：`SyncRepositories` 优先使用 API `NamespaceID`，缺失时 `namespaceIDFor` 改为按路径段边界的最长精确前缀匹配（`g.FullPath` / `g.PathWithNamespace` vs `r.Path`），并统计未匹配数；`ListRepositories` 的 `groupIDs` 先向上收集祖先再向下收集全部后代。
+- 仅影响代码仓同步与分组筛选，不改变数据表结构（`repositories.namespace_id` 已存在）。
+
+**验收标准**
+- 点击任意有计数的代码组，列表条数 = 树上显示计数（含子组）；子组仓库同时在其父组下可见；
+- 同步后「全部代码组」与分组计数一致；现有缓存点「同步」即可修复。
+
+### 23.3 列表直接显示运行时变量
+
+**现状与根因**：列表「运行参数」列只有「查看」按钮；`GetLatestRun(pipelineID, refresh)` 才能取到 `GetPipelineRun` 的 `GlobalParams`，且 `refresh=false` 时仅返回 `RunRecord`，无参数缓存。
+
+**功能 / 交互变更**
+- 列表「运行参数」列直接显示最近运行的 2~3 个非系统运行时变量（`key=value`，单行截断，加密参数显示 `••••`），超出显示 `+N`；保留「查看」按钮打开完整参数弹框（用户参数 / 系统变量分组不变）。
+- 分组视图 / 服务视图在行尾补充 1~2 个关键运行时变量标签，保持简约。
+
+**接口、数据模型与影响范围**
+- SQLite 新增 `latest_run_params(org_id, pipeline_id, run_id, params_json, updated_at, PRIMARY KEY(org_id,pipeline_id))`；`run_id` 变化时刷新并覆盖。
+- 新增 Wails 绑定 `ListLatestRunParams(pipelineIDs []int64) (map[int64][]yunxiao.RunParam, error)`：并发 ≤ 4，缓存命中且 `run_id` 一致直接读库，否则 `ListPipelineRuns` + `GetPipelineRun` 拉取并落库；保留 `encrypted / masked` 标记。
+- 前端 `ConsoleView.vue` 在 `refreshLatestForPage` 后按页加载参数并渲染。
+
+**验收标准**
+- 同步后列表首屏无需点「查看」即可看到运行时变量；加密参数不泄露明文；无运行记录显示 `—`；
+- 参数超长不撑破表格，悬停可看完整值；翻页 / 搜索后参数与本行流水线一致。
+
+### 23.4 最近运行的标签与运行人主动显示
+
+**现状与根因**：「最近运行」列仅显示 `latest[p.pipelineId].branch` 与时间；`RunRecord.Creator`（`creatorAccountId`）已入库但未展示；`RefreshLatestRuns` 未回填 `Branch / CommitID`，导致部分行连分支都为空；行内流水线标签依赖当前页 `tagsMap` 而不使用 `p.tags`。
+
+**功能 / 交互变更（待确认「标签」语义，见文末）**
+- 「最近运行」列主动展示最近运行的分支 / Tag 标签（Tag 触发时标 `Tag`），并显示运行人（优先沿用已有 `authorMap` 映射名，无映射则显示账号 ID）与时间；分组视图同步。
+- 表格行内流水线标签改为合并 `p.tags`（全量缓存）与 `tagsMap`（当前页刷新结果）展示，避免部分行标签缺失。
+
+**接口、数据模型与影响范围**
+- `app_p1.go` 的 `RefreshLatestRuns` 在 `ListPipelineRuns` 后补充 `Sources` / `CI_COMMIT_REF_NAME` 解析并回填 `RunRecord.Branch / CommitID`（与 `GetLatestRun` 一致），避免重复全量拉取；运行人复用 `RunRecord.Creator`。
+- 前端仅调整 `ConsoleView.vue` 渲染，无新增绑定；`authorMap` 若已有后端接口则复用，否则直接用 `creatorAccountId`。
+
+**验收标准**
+- 有最近运行的每一行都显示分支 / Tag 标签、运行人和时间；无运行显示 `—`；
+- 运行人账号与云效最近一次运行触发人一致；行内标签不再因未刷新当前页而漏显。
+
+### 23.5 prod 显示 180 但点击无数据
+
+**现状与根因**：`ListTagSummaries` 从 `pipeline_tags` 全量统计 `prod = 180`；前端 `tagClick` 仅切换 `activeTag`，`filtered` 用 `hasTag(p, activeTag)` 判断，而 `tagsMap` 只填充了上一次刷新的当前页 20 条流水线，导致绝大部分命中行被判为无标签 → 列表为空。
+
+**功能 / 交互变更**：点击标签条或侧栏标签后，由后端按生效标签精确筛选并分页展示，「匹配 N 条」与标签计数一致；取消筛选恢复全量。界面文案不变。
+
+**接口、数据模型与影响范围**
+- `PipelineFilter` 增 `Tag string`；`pipelineSearchCore` 在 `filter.Tag != ""` 时调用已有的 `Store.PipelinesWithTag(org, tag)` 与缓存流水线列表取交集。
+- `SearchPipelines` / `ListCachedPipelines` 复用该过滤；前端 `tagClick` 与侧栏 `nav='tag'` 传 `tag` 给 `loadCached()`，移除客户端 `hasTag` 全量过滤（行内标签展示仍保留并合并 `p.tags`）。
+- 不改变 `pipeline_tags` 表与自动标签规则。
+
+**验收标准**
+- `prod` 显示 180 时点击后列表匹配条数与 180 一致（或与实际生效的缓存流水线数一致并在文档注明差异原因）；翻页、搜索、组合其他筛选正常；
+- 侧栏标签与顶部标签条行为一致。
+
+### 23.6 仅显示英文品牌名
+
+**现状与根因**：产品品牌「云舵」出现在窗口标题、登录页、侧栏、OAuth 回调页与原型；「云效」是阿里云效平台名称。
+
+**功能 / 交互变更**
+- 产品品牌统一为 `FlowDeck`，移除所有界面中的「云舵」中文名：
+  - `main.go:18` 窗口标题 → `FlowDeck`（正式版追加版本号）
+  - `frontend/index.html:6` 页面标题 → `FlowDeck`
+  - `frontend/src/components/LoginView.vue:36` → `FlowDeck`（副标题保留「云效流水线本地控制台」）
+  - `frontend/src/components/ConsoleView.vue:814` 侧栏品牌 → `FLOWDECK`
+  - `internal/oauth/flow.go:177` 回调页 → `FLOWDECK`
+  - `docs/prototype/index.html`、`README.md` 同步
+- 保留「云效」作为阿里云平台名称（如「云效账号登录」），不改动业务术语。
+
+**验收标准**：全局检索界面与窗口标题无「云舵」；登录、主控制台、OAuth 回调页、原型均仅显示 `FlowDeck`。
+
+### 23.7 确认结论（2026-12-31）
+- 23.1~23.6 整体方案确认实现；
+- 23.4「最近运行的标签」= 最近一次运行的分支 / Tag 标签，并同时显示运行人（行内流水线标签仍按原逻辑展示，不额外常显）；
+- 23.6 仅移除产品品牌「云舵」，统一显示 `FlowDeck`；保留「云效」作为阿里云效平台中文名。
